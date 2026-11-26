@@ -126,8 +126,10 @@ def wall(f, k, axis, a0, a1, c0, c1, z0, z1, ops=()):
                 else:
                     box(f, "door", c1 - 0.11, o0 + 0.01, sill, c1 - 0.06, o1 - 0.01, sill + dl)
                 E.append({"t": "door", "f": f, "axis": axis, "a": [o0, o1], "c": [c0, c1], "z": [sill, sill + dl]})
-        else:
-            E.append({"t": "door", "f": f, "axis": axis, "a": [o0, o1], "c": [c0, c1], "z": [sill, head]})
+        elif kind == "door":
+            E.append({"t": "door", "f": f, "axis": axis, "a": [o0, o1], "c": [c0, c1], "z": [sill, head],
+                      "sw": op[5] if len(op) > 5 else "+"})
+        # kind == "open": przejście bez drzwi
         cur = o1
     put(cur, a1, z0, z1)
 
@@ -179,7 +181,8 @@ def gable(f, y0, y1, zbot, ops=(), inner=False):
         if kind == "win":
             frame(f, "x", o0, o1, y0, y1, op[5])
         else:
-            E.append({"t": "door", "f": f, "axis": "x", "a": [o0, o1], "c": [y0, y1], "z": [sill, head]})
+            E.append({"t": "door", "f": f, "axis": "x", "a": [o0, o1], "c": [y0, y1], "z": [sill, head],
+                      "sw": op[5] if len(op) > 5 else "+"})
         cur = o1
     strip(cur, xb, zbot)
 
@@ -199,7 +202,7 @@ wall(0, "ext", "x", 0, W_IN, YF, 0, 0, F1,
 box(0, "ext", XL, YF, 0, 0, 0, F1); box(0, "ext", W_IN, YF, 0, XR, 0, F1)
 # tył domu głównego: drzwi 77 do kuchni, okno 156 jadalni (na zewnątrz, na przejście)
 wall(0, "ext", "x", 0, W_IN, D_IN, YR, 0, F1,
-     [(1.74, 2.46, 0.0, 2.10, "door"),
+     [(1.74, 2.46, 0.0, 2.10, "open"),  # jadalnia → kuchnia: przejście bez drzwi (26.11)
       W(10, "Jadalnia – drzwi balkonowe", 3.765, 1540, 2730, 0.0, "09", "hi", transoms=[2150], mullions=[770], panel=660)])
 box(0, "ext", XL, D_IN, 0, 0, YR, F1); box(0, "ext", W_IN, D_IN, 0, XR, YR, F1)
 # hol wejściowy: ściana do salonu i ściana z drzwiami na końcu holu
@@ -234,9 +237,9 @@ wall(0, "ext", "x", 0, AX_IN, O1, AY1, 0, A_EAVE,
      [W(14, "Oranżeria – tył (fix + drzwi 2-skrz.)", 1.47, 2100, 2300, 0.0, "09", "hi", mullions=[400, 1250])])
 box(0, "ext", XL, O1, 0, 0, AY1, A_EAVE)
 # ścianka kuchnia | pas pomieszczeń: drzwi do spiżarni i przejście do holu
-wall(0, "int", "x", 0, AX_IN, K1, Z0, 0, 2.50, [(0.80, 1.45, 0.0, 2.05, "door"), (1.68, 2.50, 0.0, 2.10, "door")])
+wall(0, "int", "x", 0, AX_IN, K1, Z0, 0, 2.50, [(0.80, 1.45, 0.0, 2.05, "door"), (1.68, 2.50, 0.0, 2.10, "open")])
 # ścianka pas | oranżeria: przejście z holu
-wall(0, "int", "x", 0, AX_IN, Z1, O0, 0, 2.50, [(1.68, 2.50, 0.0, 2.10, "door")])
+wall(0, "int", "x", 0, AX_IN, Z1, O0, 0, 2.50, [(1.68, 2.50, 0.0, 2.10, "open")])
 # ścianka wzdłuż holu (spiżarnia/łazienka/pralnia po lewej, hol po prawej)
 SP1 = Z0 + 1.07; LZ0 = SP1 + T_A; LZ1 = LZ0 + 1.69; PR0 = LZ1 + T_A
 wall(0, "int", "y", Z0, Z1, 1.55, 1.65, 0, 2.50, [(LZ0 + 0.55, LZ0 + 1.25, 0.0, 2.05, "door"), (PR0 + 0.40, PR0 + 1.10, 0.0, 2.05, "door")])
@@ -275,7 +278,7 @@ wall(1, "ext", "x", 0, W_IN, D_IN, YR, F1, F2,
       W(6, "Łazienka piętro 1", 3.745, 1360, 1830, F1 + 0.75, "09", "hi", transoms=[1130], mullions=[680])])
 box(1, "ext", XL, D_IN, F1, 0, YR, F2); box(1, "ext", W_IN, D_IN, F1, XR, YR, F2)
 # ściana sypialnia | tył (drzwi do sypialni)
-wall(1, "int", "x", 0, W_IN, 3.99, 4.19, F1, F1 + H1, [(0.70, 1.41, F1, F1 + 2.10, "door")])
+wall(1, "int", "x", 0, W_IN, 3.99, 4.19, F1, F1 + H1, [(0.70, 1.41, F1, F1 + 2.10, "door", "-")])  # do sypialni (otwierane do wewnątrz)
 # ściana korytarz | łazienka (drzwi do łazienki)
 wall(1, "int", "y", 4.19, D_IN, 1.69, 1.88, F1, F1 + H1, [(4.47, 4.94, F1, F1 + 2.05, "door")])
 # balustrada przy otworze schodowym ❓
@@ -301,7 +304,7 @@ gable(2, YF, 0, F2, [W(2, "Biuro Marceliny (biuro 2, od ulicy)", 2.455, 1015, 15
 gable(2, D_IN, YR, F2, [W(8, "Półpiętro 2 (klatka poddasza) ❓ wysokość", 1.03, 960, 935, F2 + 0.42, "09", "hi"),
                         W(3, "Biuro Michała (od tyłu)", 2.60, 865, 1260, F2 + 0.75, "09", "hi", transoms=[780])])
 # ścianka biuro 2 | tył (drzwi) – po profilu dachu
-gable(2, 3.94, 4.04, F2, [(0.88, 1.59, F2, F2 + 2.05, "door")], inner=True)
+gable(2, 3.94, 4.04, F2, [(0.88, 1.59, F2, F2 + 2.05, "door", "-")], inner=True)
 # ścianka klatka | biuro (drzwi)
 wall(2, "int", "y", 4.04, D_IN, 1.78, 1.89, F2, F2 + 2.60, [(4.12, 4.82, F2, F2 + 2.05, "door")])
 box(2, "rail", 0.0, 5.39, F2, 1.045, 5.44, F2 + 1.0)

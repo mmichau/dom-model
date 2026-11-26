@@ -140,7 +140,11 @@ def plan(level):
     # drzwi: łuk otwierania
     for e in doors:
         o0, o1 = e["a"]; c0, c1 = e["c"]; w = (o1 - o0) * S
-        if e["axis"] == "x":
+        if e["axis"] == "x" and e.get("sw") == "-":
+            hx, hy = P(o0, c0)
+            body.append(f'<path d="M{hx:.2f},{hy:.2f} l0,{w:.2f} M{hx+w:.2f},{hy:.2f} A{w:.2f},{w:.2f} 0 0 1 {hx:.2f},{hy+w:.2f}" '
+                        f'fill="none" stroke="{INT}" stroke-width="0.18"/>')
+        elif e["axis"] == "x":
             hx, hy = P(o0, c1)
             body.append(f'<path d="M{hx:.2f},{hy:.2f} l0,{-w:.2f} M{hx+w:.2f},{hy:.2f} A{w:.2f},{w:.2f} 0 0 0 {hx:.2f},{hy-w:.2f}" '
                         f'fill="none" stroke="{INT}" stroke-width="0.18"/>')
