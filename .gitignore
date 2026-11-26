@@ -11,3 +11,5 @@ test*.html
 # narzędzia
 node_modules/
 __pycache__/
+render_*.jpg
+render_log.txt

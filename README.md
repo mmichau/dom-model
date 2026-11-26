@@ -17,6 +17,7 @@ Model szeregowca z 1932 r. (Brugia) z przybudówką i ogrodem. Jedno źródło d
 | `build_page.py` | Składa stronę `index.html` z szablonu, danych i arkuszy SVG. `--local` używa lokalnej kopii Three.js z `node_modules`. |
 | `template.html` | Szablon strony: wygląd, sterowanie, rysowanie modelu w Three.js. |
 | `build.sh` | Wszystko naraz → `build/`. |
+| `render.py` | Fotorealistyczny render w Blenderze (Cycles): `python3 render.py ulica 1600 128` (widoki: `ulica`, `ogrod`, `lotniczy`; szerokość; próbki). Wymaga `pip install bpy`. Sąsiednie domy są umowne. |
 
 Pliki wynikowe (`model.json`, `*.svg`, `*.pdf`, `index.html`, `build/`) nie są w repozytorium – odtwarza je `./build.sh`.
 
@@ -59,3 +60,4 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 | v3 | przejścia bez drzwi (jadalnia–kuchnia, kuchnia–hol, hol–oranżeria), drzwi sypialni i biura 2 do wewnątrz |
 | v4 | szprosy w nadświetlach, nadproża z cegły na rąb, parapety, pilastry przy drzwiach (wg elewacji 1932) |
 | v5 | stalowy słup w narożniku oranżerii, Velux w biurze 2 |
+| – | `render.py`: render fotorealistyczny (Blender/Cycles) |
