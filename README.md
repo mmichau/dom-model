@@ -1,1 +1,61 @@
-placeholder
+# Dom – model 3D, rzuty i przekroje
+
+Model szeregowca z 1932 r. (Brugia) z przybudówką i ogrodem. Jedno źródło danych (`model.py`), z którego powstają:
+
+- interaktywny model 3D (strona HTML, Three.js),
+- rzuty parteru, piętra 1 i poddasza (1:100, A4),
+- przekrój podłużny A–A (1:100) i poprzeczny B–B (1:50),
+- arkusz działki z ogrodem (1:100, A3),
+- jeden PDF ze wszystkimi arkuszami.
+
+## Pliki
+
+| Plik | Co robi |
+|---|---|
+| `model.py` | **Dane domu**: wymiary pomieszczeń, ściany, otwory, okna z oferty Malec O24/00997-2, dachy, schody, ogród. Na górze stałe i założenia (`ASSUMPTIONS`). Tu wprowadza się nowe pomiary. |
+| `plans.py` | Rysuje rzuty, przekroje i arkusz ogrodu jako SVG i zamienia na PDF (`rsvg-convert`). |
+| `build_page.py` | Składa stronę `index.html` z szablonu, danych i arkuszy SVG. `--local` używa lokalnej kopii Three.js z `node_modules`. |
+| `template.html` | Szablon strony: wygląd, sterowanie, rysowanie modelu w Three.js. |
+| `build.sh` | Wszystko naraz → `build/`. |
+
+Pliki wynikowe (`model.json`, `*.svg`, `*.pdf`, `index.html`, `build/`) nie są w repozytorium – odtwarza je `./build.sh`.
+
+## Wymagania (WSL / Ubuntu)
+
+```bash
+sudo apt install python3 librsvg2-bin poppler-utils
+```
+
+Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrzebny jest internet.
+
+## Użycie
+
+```bash
+./build.sh
+# wynik: build/rzuty_przekroje_ogrod.pdf, build/dom_3d.html
+```
+
+`build/dom_3d.html` otwiera się w przeglądarce (z Windows: `explorer.exe build/dom_3d.html`).
+
+## Układ współrzędnych (metry)
+
+- `x` – w poprzek domu, 0 = wewnętrzne lico lewego muru (strona holu i schodów),
+- `y` – w głąb działki, 0 = wewnętrzne lico ściany frontowej (ulica),
+- `z` – w górę, 0 = podłoga parteru.
+
+## Praca z wersjami
+
+- Każda zmiana danych = jeden commit, np. `git commit -am "Velux biuro 2: rozmiar MK04"`.
+- Ważne wersje oznaczone tagami `v1`…`v5`; kolejne: `git tag v6`.
+- Historia wymiarów: `git log -p model.py`; różnice między wersjami: `git diff v4 v5 -- model.py`.
+- Notatki do każdej wersji (co zmierzone, co założone): vault Obsidian `Dom/Plan_domu/04_Model_3D.md`.
+
+## Historia
+
+| Wersja | Zmiany |
+|---|---|
+| v1 | rzuty, przekroje, model 3D z planu aktualnego i pomiarów wysokości |
+| v2 | okna z oferty Malec (rama + 2 cm otworu), warstwa ogrodu, arkusz A3 |
+| v3 | przejścia bez drzwi (jadalnia–kuchnia, kuchnia–hol, hol–oranżeria), drzwi sypialni i biura 2 do wewnątrz |
+| v4 | szprosy w nadświetlach, nadproża z cegły na rąb, parapety, pilastry przy drzwiach (wg elewacji 1932) |
+| v5 | stalowy słup w narożniku oranżerii, Velux w biurze 2 |
