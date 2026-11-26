@@ -51,6 +51,56 @@ def box(f, k, x0, y0, z0, x1, y1, z1):
     E.append({"t": "box", "f": f, "k": k, "b": [round(v, 3) for v in (min(x0, x1), min(y0, y1), z0, max(x0, x1), max(y0, y1), z1)]})
 
 
+WINDOWS = []  # lista okien z oferty (do tabeli)
+
+
+def W(poz, name, center, w_mm, h_mm, sill, color, out, transoms=(), mullions=(), panel=0, door_below=0.0):
+    """Okno z oferty Malec (gabaryt ramy w mm). Otwór w murze = rama + ok. 2 cm (po 1 cm z każdej strony).
+    sill – spód otworu nad podłogą (m); door_below – drzwi pod oknem (np. nadświetle nad drzwiami)."""
+    wo, ho = w_mm / 1000 + 0.02, h_mm / 1000 + 0.02
+    o0, o1 = center - wo / 2, center + wo / 2
+    spec = {"poz": poz, "name": name, "w": w_mm, "h": h_mm, "color": color, "out": out, "tr": list(transoms),
+            "mu": list(mullions), "panel": panel, "z0": sill + (0.0 if sill + door_below < 0.005 else 0.01) + door_below}
+    WINDOWS.append({"poz": poz, "name": name, "w": w_mm, "h": h_mm, "open": [round(wo * 1000), round(ho * 1000)]})
+    return (round(o0, 3), round(o1, 3), round(sill, 3), round(sill + door_below + ho, 3), "win", spec)
+
+
+def frame(f, axis, o0, o1, c0, c1, spec):
+    """Rama okna + szprosy/ślemiona + szyba, osadzona ok. 5 cm od lica zewnętrznego."""
+    w = spec["w"] / 1000; h = spec["h"] / 1000; z0 = spec["z0"]
+    a0 = (o0 + o1) / 2 - w / 2; a1 = a0 + w
+    dep = 0.068; t = 0.065
+    if spec["out"] == "lo":
+        d0 = c0 + 0.05; d1 = d0 + dep
+    else:
+        d1 = c1 - 0.05; d0 = d1 - dep
+    k = "fr" + spec["color"]
+
+    def b(s0, s1, zz0, zz1, kk=k, e0=d0, e1=d1):
+        if axis == "x":
+            box(f, kk, s0, e0, zz0, s1, e1, zz1)
+        else:
+            box(f, kk, e0, s0, zz0, e1, s1, zz1)
+    b(a0, a0 + t, z0, z0 + h); b(a1 - t, a1, z0, z0 + h)
+    b(a0, a1, z0, z0 + t); b(a0, a1, z0 + h - t, z0 + h)
+    ztop = z0 + h
+    for tr in spec["tr"]:
+        zt = z0 + tr / 1000
+        b(a0, a1, zt - t / 2, zt + t / 2)
+        ztop = min(ztop, zt)
+    for mu in spec["mu"]:
+        am = a0 + mu / 1000
+        b(am - t / 2, am + t / 2, z0, ztop)
+    if spec["panel"]:
+        b(a0, a1, z0, z0 + spec["panel"] / 1000, k, d0 + 0.015, d1 - 0.015)
+    m = (d0 + d1) / 2
+    b(a0 + t / 2, a1 - t / 2, z0 + t / 2, z0 + h - t / 2, "glass", m - 0.006, m + 0.006)
+    E.append({"t": "win", "f": f, "axis": axis, "a": [round(o0, 3), round(o1, 3)], "c": [c0, c1], "z": [round(z0, 3), round(z0 + h, 3)],
+              "poz": spec["poz"], "frame": [spec["w"], spec["h"]], "door": z0 < 0.05 + (spec["z0"] - z0)})
+    if z0 > spec.get("_floor", -1) and spec.get("door_leaf"):
+        pass
+
+
 def wall(f, k, axis, a0, a1, c0, c1, z0, z1, ops=()):
     """Ściana wzdłuż osi 'x' (stałe y w c0..c1) albo 'y' (stałe x). ops: (od, do, parapet, nadproże, rodzaj)."""
     def put(s0, s1, zz0, zz1, kk=k):
@@ -61,16 +111,21 @@ def wall(f, k, axis, a0, a1, c0, c1, z0, z1, ops=()):
         else:
             box(f, kk, c0, s0, zz0, c1, s1, zz1)
     cur = a0
-    for (o0, o1, sill, head, kind) in sorted(ops):
+    for op in sorted(ops, key=lambda o: o[0]):
+        o0, o1, sill, head, kind = op[:5]
         put(cur, o0, z0, z1)
         put(o0, o1, z0, sill)
         put(o0, o1, min(head, z1), z1)
         if kind == "win":
-            m = (c0 + c1) / 2
-            if axis == "x":
-                box(f, "glass", o0, m - 0.02, sill, o1, m + 0.02, head)
-            else:
-                box(f, "glass", m - 0.02, o0, sill, m + 0.02, o1, head)
+            spec = op[5]
+            frame(f, axis, o0, o1, c0, c1, spec)
+            if spec["z0"] - sill > 0.3:  # drzwi pod nadświetlem
+                dl = spec["z0"] - 0.02 - sill
+                if axis == "x":
+                    box(f, "door", o0 + 0.01, c0 + 0.06, sill, o1 - 0.01, c0 + 0.11, sill + dl)
+                else:
+                    box(f, "door", c1 - 0.11, o0 + 0.01, sill, c1 - 0.06, o1 - 0.01, sill + dl)
+                E.append({"t": "door", "f": f, "axis": axis, "a": [o0, o1], "c": [c0, c1], "z": [sill, sill + dl]})
         else:
             E.append({"t": "door", "f": f, "axis": axis, "a": [o0, o1], "c": [c0, c1], "z": [sill, head]})
         cur = o1
@@ -115,14 +170,14 @@ def gable(f, y0, y1, zbot, ops=(), inner=False):
         E.append({"t": "py", "f": f, "k": "int" if inner else "ext", "y": [y0, y1],
                   "p": [[round(a, 3), round(b, 3)] for a, b in pts]})
     cur = xa
-    for (o0, o1, sill, head, kind) in sorted(ops):
+    for op in sorted(ops, key=lambda o: o[0]):
+        o0, o1, sill, head, kind = op[:5]
         strip(cur, o0, zbot)
         if sill > zbot:
             box(f, "int" if inner else "ext", o0, y0, zbot, o1, y1, sill)
         strip(o0, o1, head)
         if kind == "win":
-            m = (y0 + y1) / 2
-            box(f, "glass", o0, m - 0.02, sill, o1, m + 0.02, head)
+            frame(f, "x", o0, o1, y0, y1, op[5])
         else:
             E.append({"t": "door", "f": f, "axis": "x", "a": [o0, o1], "c": [y0, y1], "z": [sill, head]})
         cur = o1
@@ -138,12 +193,14 @@ wall(0, "ext", "y", YF, YR, XL, 0, 0, F1)
 wall(0, "ext", "y", YF, YR, W_IN, XR, 0, F1)
 # front: drzwi wejściowe + okno salonu
 wall(0, "ext", "x", 0, W_IN, YF, 0, 0, F1,
-     [(0.29, 1.16, 0.0, 2.40, "door"), (2.12, 4.05, 0.70, 2.50, "win")])
+     [W(4, "Okienko nad drzwiami wejściowymi (+ drzwi)", 0.62, 1015, 480, 0.0, "21", "lo", door_below=2.15),
+      W(1, "Salon", 3.095, 2125, 1985, 0.55, "21", "lo", transoms=[1285])])
 # narożniki frontu
 box(0, "ext", XL, YF, 0, 0, 0, F1); box(0, "ext", W_IN, YF, 0, XR, 0, F1)
 # tył domu głównego: drzwi 77 do kuchni, okno 156 jadalni (na zewnątrz, na przejście)
 wall(0, "ext", "x", 0, W_IN, D_IN, YR, 0, F1,
-     [(1.74, 2.46, 0.0, 2.10, "door"), (3.04, 4.49, 0.90, 2.30, "win")])
+     [(1.74, 2.46, 0.0, 2.10, "door"),
+      W(10, "Jadalnia – drzwi balkonowe", 3.765, 1540, 2730, 0.0, "09", "hi", transoms=[2150], mullions=[770], panel=660)])
 box(0, "ext", XL, D_IN, 0, 0, YR, F1); box(0, "ext", W_IN, D_IN, 0, XR, YR, F1)
 # hol wejściowy: ściana do salonu i ściana z drzwiami na końcu holu
 wall(0, "int", "y", 0, 3.49, 1.23, 1.37, 0, H0)
@@ -168,9 +225,13 @@ for i in range(n):
 prism_x(0, "ext", XL, 0, [(AY0, 0), (AY1, 0), (AY1, A_EAVE), (AY1 - AW, A_HIGH), (AY0 + AW, A_HIGH), (AY0, A_EAVE)])
 # prawa ściana z oknami (kuchnia ×2, oranżeria – przeszklenie)
 wall(0, "ext", "y", AY0, AY1, AX_IN, AXR, 0, A_EAVE,
-     [(9.10, 10.80, 0.90, 2.20, "win"), (12.10, 13.80, 0.90, 2.20, "win"), (O0 + 0.15, O1 - 0.15, 0.40, 2.30, "win")])
+     [W(12, "Kuchnia (bliżej domu) ❓", 9.95, 1660, 1735, 0.70, "09", "hi", mullions=[400, 1260]),
+      W(11, "Kuchnia (dalej) ❓", 12.95, 1570, 1495, 0.93, "09", "hi", mullions=[400, 1170]),
+      W(9, "Korytarz do oranżerii", 16.45, 475, 590, 1.40, "09", "hi"),
+      W(13, "Oranżeria – bok (drzwi 2-skrz. + fix)", (O0 + O1) / 2, 2100, 2300, 0.0, "09", "hi", mullions=[850, 1700])])
 # tylna ściana oranżerii z oknem
-wall(0, "ext", "x", 0, AX_IN, O1, AY1, 0, A_EAVE, [(0.53, 2.41, 0.80, 2.30, "win")])
+wall(0, "ext", "x", 0, AX_IN, O1, AY1, 0, A_EAVE,
+     [W(14, "Oranżeria – tył (fix + drzwi 2-skrz.)", 1.47, 2100, 2300, 0.0, "09", "hi", mullions=[400, 1250])])
 box(0, "ext", XL, O1, 0, 0, AY1, A_EAVE)
 # ścianka kuchnia | pas pomieszczeń: drzwi do spiżarni i przejście do holu
 wall(0, "int", "x", 0, AX_IN, K1, Z0, 0, 2.50, [(0.80, 1.45, 0.0, 2.05, "door"), (1.68, 2.50, 0.0, 2.10, "door")])
@@ -205,9 +266,13 @@ def slab_with_hole(f, z0, z1, hole):
 slab_with_hole(1, H0, F1, (0, 4.90, 0.87, D_IN))
 wall(1, "ext", "y", YF, YR, XL, 0, F1, F2)
 wall(1, "ext", "y", YF, YR, W_IN, XR, F1, F2)
-wall(1, "ext", "x", 0, W_IN, YF, 0, F1, F2, [(0.63, 1.84, F1 + 0.80, F1 + 2.55, "win"), (2.75, 4.00, F1 + 0.80, F1 + 2.55, "win")])
+wall(1, "ext", "x", 0, W_IN, YF, 0, F1, F2,
+     [W(5, "Sypialnia – okno lewe", 1.235, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660]),
+      W(5, "Sypialnia – okno prawe", 3.375, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660])])
 box(1, "ext", XL, YF, F1, 0, 0, F2); box(1, "ext", W_IN, YF, F1, XR, 0, F2)
-wall(1, "ext", "x", 0, W_IN, D_IN, YR, F1, F2, [(3.10, 4.39, F1 + 0.90, F1 + 2.40, "win")])
+wall(1, "ext", "x", 0, W_IN, D_IN, YR, F1, F2,
+     [W(7, "Półpiętro 1 (klatka) ❓ wysokość", 0.85, 970, 1230, F1 + 1.25, "09", "hi"),
+      W(6, "Łazienka piętro 1", 3.745, 1360, 1830, F1 + 0.75, "09", "hi", transoms=[1130], mullions=[680])])
 box(1, "ext", XL, D_IN, F1, 0, YR, F2); box(1, "ext", W_IN, D_IN, F1, XR, YR, F2)
 # ściana sypialnia | tył (drzwi do sypialni)
 wall(1, "int", "x", 0, W_IN, 3.99, 4.19, F1, F1 + H1, [(0.70, 1.41, F1, F1 + 2.10, "door")])
@@ -232,8 +297,9 @@ slab_with_hole(2, F1 + H1, F2, (0, 5.44, 1.70, 7.95))
 box(2, "ext", XL, YF, F2, 0, YR, EAVE)
 box(2, "ext", W_IN, YF, F2, XR, YR, EAVE)
 # szczyt frontowy z oknem biura 2, szczyt tylny z oknami klatki i biura
-gable(2, YF, 0, F2, [(1.97, 2.94, F2 + 0.75, F2 + 2.05, "win")])
-gable(2, D_IN, YR, F2, [(0.40, 1.33, F2 + 0.45, F2 + 1.20, "win"), (2.13, 3.07, F2 + 0.75, F2 + 2.05, "win")])
+gable(2, YF, 0, F2, [W(2, "Biuro Marceliny (biuro 2, od ulicy)", 2.455, 1015, 1535, F2 + 0.75, "21", "lo", transoms=[885])])
+gable(2, D_IN, YR, F2, [W(8, "Półpiętro 2 (klatka poddasza) ❓ wysokość", 1.03, 960, 935, F2 + 0.42, "09", "hi"),
+                        W(3, "Biuro Michała (od tyłu)", 2.60, 865, 1260, F2 + 0.75, "09", "hi", transoms=[780])])
 # ścianka biuro 2 | tył (drzwi) – po profilu dachu
 gable(2, 3.94, 4.04, F2, [(0.88, 1.59, F2, F2 + 2.05, "door")], inner=True)
 # ścianka klatka | biuro (drzwi)
@@ -257,10 +323,156 @@ slab_poly(3, "roof2", [(XL, AY0 + AW, A_HIGH), (XL, AY1 - AW, A_HIGH), (AXR, AY1
 slab_poly(3, "roof2", [(XL, AY0, A_EAVE), (XL, AY0 + AW, A_HIGH), (AXR, AY0, A_EAVE)], 0.18)
 slab_poly(3, "roof2", [(XL, AY1 - AW, A_HIGH), (XL, AY1, A_EAVE), (AXR, AY1, A_EAVE)], 0.18)
 
+
+# ================= OGRÓD (f=4) =================
+# Projekt ogrodu (luty 2025), rzut 1:50; przeliczenie z rysunku: ok. 66 px/m wzdłuż, 65 px/m w poprzek ❓.
+# Rysunek: góra = parkan po stronie przejścia (u nas x = XR), dół = granica przy lewym murze (x = XL),
+# prawy brzeg = dom. Kolumna px 900 = tylna ściana oranżerii.
+GPX_Y, GPX_X = 66.0, 65.0
+GY1 = AY1 + (900 - 115) / GPX_Y          # koniec ogrodu (tylny parkan)
+FENCE_H = 1.80                            # ❓ wysokość parkanów
+PLANTS = []                               # (nazwa, x, y) do opisów na rzucie
+
+
+def G(px, py):
+    """Punkt z rysunku ogrodu (px, py w pikselach podglądu 2000 px) -> (x, y) w metrach."""
+    return XR - (py - 140) / GPX_X, AY1 + (900 - px) / GPX_Y
+
+
+def grect(f, k, px0, py0, px1, py1, z0, z1):
+    xa, ya = G(px0, py0); xb, yb = G(px1, py1)
+    box(f, k, max(min(xa, xb), XL), min(ya, yb), z0, min(max(xa, xb), XR), max(ya, yb), z1)
+
+
+def tree(name, px, py, h, cr, ch, color, trunk=None):
+    x, y = G(px, py)
+    E.append({"t": "tree", "f": 4, "x": round(x, 2), "y": round(y, 2), "h": h, "r": cr, "ch": ch, "c": color, "tr": trunk or h - ch})
+    PLANTS.append((name, round(x, 2), round(y, 2), cr))
+
+
+def shrub(name, px, py, r, h, color, label=True):
+    x, y = G(px, py)
+    E.append({"t": "shrub", "f": 4, "x": round(x, 2), "y": round(y, 2), "r": r, "h": h, "c": color})
+    if label:
+        PLANTS.append((name, round(x, 2), round(y, 2), r))
+
+
+def cyl(name, px, py, r, h, color):
+    x, y = G(px, py)
+    E.append({"t": "cyl", "f": 4, "x": round(x, 2), "y": round(y, 2), "r": r, "h": h, "c": color})
+    PLANTS.append((name, round(x, 2), round(y, 2), r))
+
+
+# posadzka z belgijskiego niebieskiego kamienia (ogród) i w przejściu przy domu
+box(4, "pave", XL, AY1, -0.15, XR, G(480, 0)[1], -0.11)
+box(4, "pave", AXR, AY0, -0.15, XR - 0.92, AY1, -0.11)
+# rabaty (lekko wyniesione)
+grect(4, "bed", 115, 140, 245, 465, -0.15, -0.07)        # pod wiśniami
+grect(4, "bed", 255, 410, 480, 465, -0.15, -0.07)        # pod pergolą (pnącza)
+grect(4, "bed", 480, 330, 770, 465, -0.15, -0.07)        # rabata dolna
+grect(4, "bed", 480, 140, 560, 230, -0.15, -0.07)        # przy magnolii
+box(4, "bed", XR - 0.92, AY0, -0.15, XR, AY1, -0.07)      # rabata w przejściu przy parkanie
+grect(4, "bed", 900, 140, 1040, 200, -0.15, -0.07)        # przy kranie / zielonej ścianie
+# parkany drewniane ❓ 1,80 m
+box(4, "fence", XR, AY0, -0.15, XR + 0.03, GY1, FENCE_H)
+box(4, "fence", XL - 0.03, AY1, -0.15, XL, GY1, FENCE_H)
+box(4, "fence", XL - 0.03, GY1, -0.15, XR + 0.03, GY1 + 0.03, FENCE_H)
+# taras drewniany pod pergolą + pergola (słupy, belki, rygle) – wys. 2,40 ❓
+grect(4, "deck", 255, 145, 480, 410, -0.15, -0.05)
+px0, py0 = G(255, 145); px1, py1 = G(480, 410)
+xa, xb = min(px0, px1), max(px0, px1); ya, yb = min(py0, py1), max(py0, py1)
+for (xx, yy) in [(xa, ya), (xa, yb), (xb, ya), (xb, yb), (xa, (ya + yb) / 2), (xb, (ya + yb) / 2)]:
+    box(4, "wood", xx - 0.06, yy - 0.06, 0, xx + 0.06, yy + 0.06, 2.40)
+box(4, "wood", xa - 0.06, ya - 0.1, 2.25, xa + 0.06, yb + 0.1, 2.40)
+box(4, "wood", xb - 0.06, ya - 0.1, 2.25, xb + 0.06, yb + 0.1, 2.40)
+yy = ya + 0.1
+while yy < yb:
+    box(4, "wood", xa - 0.15, yy, 2.40, xb + 0.15, yy + 0.05, 2.52)
+    yy += 0.30
+# regał drewniany przy górnym parkanie (w pergoli)
+box(4, "wood", xb - 0.40, ya + 0.3, 0, xb - 0.05, yb - 0.3, 2.0)
+# pnącza na pergoli (winorośle 'Iza Zaliwska', 'Arkadia')
+for py_ in (330, 410):
+    E.append({"t": "shrub", "f": 4, "x": round(xa + 0.2, 2), "y": round(G(py_, 0)[1], 2), "r": 0.55, "h": 0.6, "c": "#5f8f3a", "z": 2.3})
+PLANTS.append(("winorośle (pergola)", round(xa + 0.2, 2), round(G(370, 0)[1], 2), 0.5))
+# zbiornik z wodotryskiem (aluminium, 20 cm)
+grect(4, "alu", 490, 268, 615, 325, -0.11, 0.20)
+grect(4, "water", 497, 274, 608, 319, 0.20, 0.205)
+# leżak drewniany ze skrzynią-schowkiem
+grect(4, "wood", 570, 145, 695, 200, -0.11, 0.42)
+# donica L na zioła i warzywa (aluminium, 50 cm)
+grect(4, "alu", 700, 145, 895, 180, -0.11, 0.50)
+grect(4, "alu", 700, 180, 765, 265, -0.11, 0.50)
+grect(4, "bed", 705, 149, 890, 176, 0.50, 0.53)
+grect(4, "bed", 704, 176, 761, 261, 0.50, 0.53)
+# ogród wertykalny 250 × 220 przy narożniku przybudówki, na parkanie przejścia
+box(4, "green", XR - 0.12, AY1 - 1.25, 0.05, XR - 0.01, AY1 + 1.25, 2.25)
+# dwa kwadratowe elementy na końcu przejścia (bez opisu w projekcie) ❓
+grect(4, "alu", 1755, 190, 1780, 215, -0.11, 0.45)
+grect(4, "alu", 1785, 200, 1810, 225, -0.11, 0.45)
+
+# drzewa
+for py_ in (210, 300, 390):
+    tree("wiśnia 'Amanogawa'", 170, py_, 4.5, 0.55, 3.4, "#7fa35a")
+tree("magnolia 'Burgundy Star'", 540, 182, 4.0, 0.5, 2.8, "#6f9b4f")
+tree("ambrowiec 'Gumball'", 1080, 168, 3.0, 0.75, 1.5, "#5c8a3c", trunk=1.6)
+# rabata dolna
+for px_ in (550, 628, 707):
+    tree("dereń kousa 'Flower Tower'", px_, 405, 2.6, 0.55, 1.9, "#86ad5e", trunk=0.7)
+shrub("cis 'Farmen' (kula)", 585, 360, 0.42, 0.85, "#2f5a33")
+shrub("cis 'Farmen' (kula)", 752, 365, 0.42, 0.85, "#2f5a33")
+shrub("hortensja dębolistna 'Snowflake'", 500, 410, 0.5, 1.1, "#9ab96e")
+shrub("hortensja 'Kurenai'", 662, 348, 0.45, 0.9, "#b6869a")
+shrub("skimia 'Rubella'", 762, 418, 0.35, 0.6, "#6d7f4a")
+# przejście przy domu
+for px_ in (1165, 1225, 1290):
+    cyl("cis kolumnowy 'Fastigiata Robusta'", px_, 170, 0.28, 2.2, "#24472a")
+for px_ in (1420, 1485, 1550):
+    shrub("hortensja 'Preziosa'", px_, 175, 0.42, 1.0, "#c28aa6")
+shrub("różanecznik 'Blutopia'", 1625, 178, 0.5, 1.1, "#8b6fa8")
+for px_ in (1360, 1690):
+    cyl("bambus fargesia 'Black Cherry'", px_, 172, 0.32, 2.4, "#88b35a")
+# byliny (kępy) – symbolicznie
+for (px_, py_) in [(130, 250), (220, 250), (130, 345), (225, 345), (480, 365), (700, 445), (300, 440), (430, 440),
+                   (950, 170), (1130, 175), (1330, 175), (1590, 178), (1720, 176), (1760, 240)]:
+    shrub("", px_, py_, 0.22, 0.35, "#6e9a48", label=False)
+
+# oświetlenie (propozycja projektanta)
+LIGHTS = []
+for px_ in (1095, 1225, 1365, 1500, 1635, 1765):
+    x, y = G(px_, 140); LIGHTS.append(("kinkiet", XR - 0.04, y, 1.55))
+for py_ in (210, 300, 390):
+    x, y = G(190, py_); LIGHTS.append(("reflektor", x, y, 0.05))
+for (px_, py_) in [(535, 192), (683, 340)]:
+    x, y = G(px_, py_); LIGHTS.append(("lampa", x, y, 0.6))
+x, y = G(565, 298); LIGHTS.append(("wodotrysk", x, y, 0.21))
+for (n_, x, y, z) in LIGHTS:
+    E.append({"t": "light", "f": 4, "kind": n_, "x": round(x, 2), "y": round(y, 2), "z": z})
+x, y = G(900, 140); E.append({"t": "light", "f": 4, "kind": "kran", "x": round(XR - 0.05, 2), "y": round(y, 2), "z": 0.6})
+
+GLABELS = []
+for (n_, px_, py_, z_) in [("Pergola z regałem", 370, 280, 2.9), ("Zbiornik z wodotryskiem", 552, 296, 0.8), ("Leżak ze skrzynią", 632, 172, 1.0),
+                         ("Donica na zioła", 735, 222, 1.1), ("Wiśnie 'Amanogawa'", 170, 300, 5.0), ("Rabata dolna", 625, 400, 2.9),
+                         ("Ogród wertykalny", 900, 150, 2.7), ("Przejście przy domu", 1350, 230, 2.6)]:
+    x_, y_ = G(px_, py_); GLABELS.append({"name": n_, "x": round(x_, 2), "y": round(y_, 2), "z": z_})
+
+GARDEN_ITEMS = [
+    ("Wiśnie 'Amanogawa'", "3 szt., koniec ogrodu, pod nimi rabata i reflektory"),
+    ("Pergola z regałem", "drewniana, ok. %.1f × %.1f m, wys. 2,40 m (zał.)" % (xb - xa, yb - ya)),
+    ("Zbiornik z wodotryskiem", "aluminium, wys. 20 cm"),
+    ("Leżak ze skrzynią", "drewniany, przy magnolii"),
+    ("Donica L na zioła", "aluminium, wys. 50 cm, obok kran"),
+    ("Posadzka", "Belgische blauwe hardsteen, szara"),
+    ("Ogród wertykalny", "250 × 220 cm na parkanie przy narożniku przybudówki"),
+    ("Przejście przy domu", "ambrowiec, 3 cisy kolumnowe, 3 hortensje, różanecznik, 2 bambusy; 6 kinkietów"),
+]
+
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
     {"f": 1, "name": "Piętro 1", "z": F1, "cut": F1 + 1.2, "ceil": F1 + H1},
     {"f": 2, "name": "Poddasze", "z": F2, "cut": F2 + 0.35, "ceil": None},
+    {"f": 3, "name": "Dach", "z": 0, "cut": 0, "ceil": None},
+    {"f": 4, "name": "Ogród", "z": 0, "cut": 1.0, "ceil": None},
 ]
 
 ASSUMPTIONS = [
@@ -274,6 +486,10 @@ ASSUMPTIONS = [
     ("Okna i drzwi", "położenie z rzutów, wysokości typowe", "do zmierzenia"),
     ("Schody", "schematycznie", "prawdziwy układ do sprawdzenia"),
     ("Przybudówka – wnętrze", "ścianki 2,50 m", "wysokości nie mierzone"),
+    ("Okna", "wymiary z oferty Malec O24/00997-2, otwór = rama + 2 cm", "wysokość parapetów i okna na półpiętrach (zał.)"),
+    ("Ogród – skala", "przeliczone z rzutu 1:50 (ok. ±20 cm)", "projekt ogrodu, luty 2025"),
+    ("Parkany", "1,80 m", "do zmierzenia"),
+    ("Drzewa i krzewy", "wysokości po kilku latach (zał.)", "typowe dla odmian"),
 ]
 
 MEAS = [
@@ -285,10 +501,11 @@ MEAS = [
 
 DATA = {
     "elements": E, "rooms": ROOMS, "levels": LEVELS,
-    "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE},
+    "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE, "plot": [YF, GY1]},
     "info": {"eave": EAVE, "ridge": RIDGE, "pitch": PITCH, "len": AY1 - YF, "width": XR - XL,
              "annex": [AXR - XL, AY1 - AY0], "a_eave": A_EAVE, "a_high": A_HIGH},
-    "assumptions": ASSUMPTIONS, "measured": MEAS,
+    "assumptions": ASSUMPTIONS, "measured": MEAS, "windows": WINDOWS,
+    "garden": {"items": GARDEN_ITEMS, "labels": GLABELS, "plants": PLANTS, "end": GY1, "len": GY1 - AY1},
 }
 
 if __name__ == "__main__":

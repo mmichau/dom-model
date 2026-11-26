@@ -118,21 +118,25 @@ def plan(level):
         a, b = P(x0, y1); c, d = P(x1, y0)
         fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c"}[k]
         body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"/>')
-    # okna
-    for (x0, y0, z0, x1, y1, z1) in glass:
-        horiz = (x1 - x0) > (y1 - y0)
-        # rozszerz do grubości muru: szukamy muru obok – rysujemy na 0.2 m
-        if horiz:
-            a, b = P(x0, (y0 + y1) / 2 + 0.11); c, d = P(x1, (y0 + y1) / 2 - 0.11)
+    # okna (wg oferty: numer pozycji i szerokość otworu)
+    for e in E:
+        if e["t"] != "win" or e["f"] != f or e["poz"] == 4:
+            continue
+        o0, o1 = e["a"]; c0, c1 = e["c"]
+        if e["axis"] == "x":
+            a, b = P(o0, c1); c, d = P(o1, c0)
         else:
-            a, b = P((x0 + x1) / 2 - 0.11, y1); c, d = P((x0 + x1) / 2 + 0.11, y0)
+            a, b = P(c0, o1); c, d = P(c1, o0)
         body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#fff" stroke="{INK}" stroke-width="0.2"/>')
-        if horiz:
+        if e["axis"] == "x":
             ym = (b + d) / 2
             body.append(f'<line x1="{a:.2f}" y1="{ym:.2f}" x2="{c:.2f}" y2="{ym:.2f}" stroke="#3b7da0" stroke-width="0.35"/>')
+            outside = d + 3.2 if c0 < 0 or (f == 0 and c0 < 1) else b - 1.4
+            body.append(t((a + c) / 2, outside, f"poz. {e['poz']} · {round((o1-o0)*100)}", 1.7, fill="#3b7da0"))
         else:
             xm = (a + c) / 2
             body.append(f'<line x1="{xm:.2f}" y1="{b:.2f}" x2="{xm:.2f}" y2="{d:.2f}" stroke="#3b7da0" stroke-width="0.35"/>')
+            body.append(t(c + 1.2, (b + d) / 2 + 0.6, f"poz. {e['poz']} · {round((o1-o0)*100)}", 1.7, anchor="start", fill="#3b7da0"))
     # drzwi: łuk otwierania
     for e in doors:
         o0, o1 = e["a"]; c0, c1 = e["c"]; w = (o1 - o0) * S
@@ -163,9 +167,9 @@ def plan(level):
     # wymiary zewnętrzne
     XL, XR = D["bounds"]["x"]; YF = D["bounds"]["y"][0]
     a, _ = P(XL, 0); c, _ = P(XR, 0); _, yb = P(0, YF)
-    body.append(dim_h(a, c, yb + 7, f"{(XR-XL)*100:.0f} (zał.)"))
+    body.append(dim_h(a, c, yb + 10, f"{(XR-XL)*100:.0f} (zał.)"))
     a, _ = P(0, 0); c, _ = P(4.68, 0)
-    body.append(dim_h(a, c, yb + 13, "468 wnętrze"))
+    body.append(dim_h(a, c, yb + 16, "468 wnętrze"))
     YR = 8.28
     top = D["bounds"]["y"][1] if f == 0 else YR
     xr, _ = P(XR, 0)
@@ -174,15 +178,15 @@ def plan(level):
     if f == 0:
         _, y2p = P(0, top)
         xa, _ = P(2.73, 0)
-        body.append(dim_v(xa + 9, y1p, y2p, f"{(top-YR)*100:.0f} przybudówka (zał.)"))
+        body.append(dim_v(xa + 22, y1p, y2p, f"{(top-YR)*100:.0f} przybudówka (zał.)"))
         # strzałka ulica
         _, ys = P(0, YF)
-        body.append(t(OX + 2.34 * S, ys + 20, "ULICA", 2.6, "bold", fill=INT))
+        body.append(t(OX + 2.34 * S, ys + 23, "ULICA", 2.6, "bold", fill=INT))
         _, yo = P(0, top)
         body.append(t(OX + 1.3 * S, yo - 4, "ogródek", 2.4, fill=INT))
     else:
         _, ys = P(0, YF)
-        body.append(t(OX + 2.34 * S, ys + 20, "ULICA", 2.6, "bold", fill=INT))
+        body.append(t(OX + 2.34 * S, ys + 23, "ULICA", 2.6, "bold", fill=INT))
     sub = {0: "Wymiary pomieszczeń w cm z planu aktualnego (mur surowy); * pomiar w świetle. Grubości murów i okna orientacyjnie (zał.).",
            1: "Wymiary w cm z planu aktualnego (mur surowy). Wysokość podłoga–sufit 269 cm. Schody schematycznie.",
            2: "Wymiary w cm z planu aktualnego (mur surowy), w poziomie podłogi; skosy od ścianki kolankowej 60 cm (zał.)."}[f]
@@ -339,13 +343,113 @@ def cross(Y=2.0):
     return svg_page(210, 297, "".join(body) + title_block(210, 297, "Przekrój poprzeczny B–B", sub, 20, "skala 1:50 (A4)"))
 
 
+def garden_sheet():
+    """Działka z ogrodem – rzut 1:100 na A3 poziomo; ulica po prawej, przejście u góry (jak w projekcie ogrodu)."""
+    Wp, Hp = 420, 297
+    GY1 = D["garden"]["end"]
+    gx0, gy0 = 30.0, 60.0
+    XR_ = D["bounds"]["x"][1]
+
+    def R(x, y):
+        return gx0 + (GY1 - y) * S, gy0 + (XR_ - x) * S
+    body = []
+    col = {"pave": "#d9dcde", "bed": "#c9dcb3", "deck": "#d8b98f", "wood": "#9a6b45", "fence": "#8b6a4a", "alu": "#aeb4b9",
+           "water": "#8cc6e6", "green": "#5f8f3a", "floor": "#efe9dd"}
+    order = ["floor", "pave", "bed", "deck", "water", "alu", "wood", "green", "fence"]
+    boxes = [e for e in E if e["t"] == "box" and (e["f"] == 4 or (e["f"] == 0 and e["k"] == "floor"))]
+    for k in order:
+        for e in boxes:
+            if e["k"] != k:
+                continue
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            if k == "wood" and z1 > 2.3 and z0 > 2.2:  # rygle pergoli – cienkie linie
+                a, b = R(x1, y1); c, d = R(x0, y0)
+                body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="none" stroke="#7a5233" stroke-width="0.25"/>')
+                continue
+            a, b = R(x1, y1); c, d = R(x0, y0)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{col[k]}"'
+                        + (' stroke="#555" stroke-width="0.15"' if k in ("alu", "wood") else "") + "/>")
+    # dom: mury parteru
+    for e in E:
+        if e["f"] == 0 and e["t"] == "box" and e["k"] in ("ext", "int", "chim") and e["b"][2] <= 1.2 < e["b"][5]:
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            a, b = R(x1, y1); c, d = R(x0, y0)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{INK if e["k"]=="ext" else INT}"/>')
+        elif e["f"] == 0 and e["t"] == "px":
+            ys = [y for y, _ in e["p"]]
+            a, b = R(e["x"][1], max(ys)); c, d = R(e["x"][0], min(ys))
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{INK}"/>')
+        elif e["f"] == 0 and e["t"] == "win":
+            o0, o1 = e["a"]; c0, c1 = e["c"]
+            if e["axis"] == "x":
+                a, b = R(o1, c1); c, d = R(o0, c0)
+                a, b, c, d = min(a, c), min(b, d), max(a, c), max(b, d)
+            else:
+                a, b = R(c1, o1); c, d = R(c0, o0)
+                a, b, c, d = min(a, c), min(b, d), max(a, c), max(b, d)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#fff" stroke="{INK}" stroke-width="0.15"/>')
+    for r in ROOMS:
+        if r["f"] == 0:
+            x0, y0, x1, y1 = r["r"]
+            cx, cy = R((x0 + x1) / 2, (y0 + y1) / 2)
+            if (x1 - x0) > 1.0 and r["name"] != "Hol":
+                body.append(t(cx, cy + 0.8, r["name"], 2.0, fill=INT))
+    # rośliny (numerowane)
+    names = []
+    for e in E:
+        if e["f"] != 4 or e["t"] not in ("tree", "shrub", "cyl"):
+            continue
+        cx, cy = R(e["x"], e["y"])
+        rr = e["r"] * S
+        fill = e["c"]
+        op = "0.55" if e["t"] == "tree" else "0.8"
+        body.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{rr:.2f}" fill="{fill}" fill-opacity="{op}" stroke="#2f4a22" stroke-width="0.2"/>')
+    for (n_, x, y, r_) in D["garden"]["plants"]:
+        if n_ not in names:
+            names.append(n_)
+        i = names.index(n_) + 1
+        cx, cy = R(x, y)
+        body.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="1.5" fill="#fff" stroke="#2f4a22" stroke-width="0.2"/>' + t(cx, cy + 0.7, str(i), 1.8, "bold"))
+    # oświetlenie
+    for e in E:
+        if e["t"] == "light":
+            cx, cy = R(e["x"], e["y"])
+            colr = "#1f6fb2" if e["kind"] == "kran" else "#d0312d"
+            body.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="0.8" fill="{colr}"/>')
+    # opisy elementów
+    for gl in D["garden"]["labels"]:
+        cx, cy = R(gl["x"], gl["y"])
+        if gl["name"] in ("Wiśnie 'Amanogawa'", "Rabata dolna"):
+            continue
+        body.append(t(cx, cy + 0.8, gl["name"], 2.0, "bold"))
+    a, _ = R(0, GY1); c, _ = R(0, D["bounds"]["y"][0])
+    _, yb = R(D["bounds"]["x"][0], 0)
+    body.append(dim_h(a, c, yb + 8, f"ok. {(GY1 - D['bounds']['y'][0])*100:.0f} cm – działka od ulicy do końca ogrodu (zał.)"))
+    a2, _ = R(0, GY1); c2, _ = R(0, D["bounds"]["y"][1])
+    body.append(dim_h(a2, c2, yb + 15, f"ok. {D['garden']['len']*100:.0f} cm ogród za oranżerią"))
+    xs, _ = R(0, D["bounds"]["y"][0]); _, yt = R(XR_, 0)
+    body.append(t(xs + 6, (yt + yb) / 2, "ULICA", 2.8, "bold", fill=INT, rot=-90))
+    body.append(t(gx0 + 20, gy0 - 4, "parkan drewniany (strona przejścia)", 2.2, fill=INT))
+    # legenda roślin
+    lx, ly = 30, 150
+    body.append(t(lx, ly, "Rośliny (numery na rzucie)", 3.2, "bold", "start"))
+    for i, n_ in enumerate(names):
+        col_ = i // 9; row = i % 9
+        body.append(t(lx + col_ * 95, ly + 7 + row * 5.2, f"{i+1}. {n_}", 2.5, anchor="start"))
+    body.append(t(lx, ly + 62, "Czerwone kropki: oświetlenie (kinkiety na parkanie, reflektory pod wiśniami, lampy niskie, wodotrysk); niebieska: kran.", 2.3, anchor="start", fill=INT))
+    body.append(t(lx, ly + 67, "Byliny i okrywowe są w rabatach (zielone pola), pełna lista w notatce Ogród/01_Wykaz_roślin.", 2.3, anchor="start", fill=INT))
+    sub = "Projekt ogrodu (luty 2025) przeniesiony z rzutu 1:50 na plan domu. Położenie elementów ±20 cm; parkany 1,80 m (zał.)."
+    return svg_page(Wp, Hp, "".join(body) + title_block(Wp, Hp, "Działka i ogród – rzut 1:100 (A3)", sub, 10, "skala 1:100 (A3)"))
+
+
 if __name__ == "__main__":
     files = []
-    for lv in LEVELS:
+    for lv in [l for l in LEVELS if l["f"] <= 2]:
         fn = f"plan_{lv['f']}.svg"
         open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
     open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
     open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")
+    open("ogrod.svg", "w", encoding="utf-8").write(garden_sheet()); files.append("ogrod.svg")
     pdfs = []
     for fn in files:
         out = fn.replace(".svg", ".pdf")
