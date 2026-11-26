@@ -137,6 +137,21 @@ def plan(level):
             xm = (a + c) / 2
             body.append(f'<line x1="{xm:.2f}" y1="{b:.2f}" x2="{xm:.2f}" y2="{d:.2f}" stroke="#3b7da0" stroke-width="0.35"/>')
             body.append(t(c + 1.2, (b + d) / 2 + 0.6, f"poz. {e['poz']} · {round((o1-o0)*100)}", 1.7, anchor="start", fill="#3b7da0"))
+    # okno dachowe (rzut, linia przerywana)
+    for e in E:
+        if e["t"] == "skylight" and e["f"] == f:
+            x0, y0, x1, y1 = e["r"]
+            a, b = P(x0, y1); c, d = P(x1, y0)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="none" stroke="#3b7da0" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>')
+            body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}" stroke="#3b7da0" stroke-width="0.15" stroke-dasharray="1.2 0.8"/>')
+            body.append(t((a + c) / 2, d + 2.4, "okno dachowe (Velux)", 1.8, fill="#3b7da0"))
+    # stalowy słup
+    for e in E:
+        if e["t"] == "box" and e["f"] == f and e["k"] == "steel":
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            a, b = P(x0, y1); c, d = P(x1, y0)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#3a3d40"/>')
+            body.append(t(c + 1.0, b - 0.6, "słup stalowy", 1.7, anchor="start", fill=INT))
     # drzwi: łuk otwierania
     for e in doors:
         o0, o1 = e["a"]; c0, c1 = e["c"]; w = (o1 - o0) * S

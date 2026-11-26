@@ -185,7 +185,7 @@ def roof_main_z(x):
 
 def gable(f, y0, y1, zbot, ops=(), inner=False):
     """Szczyt domu głównego (albo ścianka działowa poddasza, inner=True) jako pionowe pasy z otworami."""
-    off = (ROOF_T / math.cos(math.radians(PITCH))) if inner else 0.0
+    off = (ROOF_T / math.cos(math.radians(PITCH))) if inner else 0.04
     xa, xb = (0.0, W_IN) if inner else (XL, XR)
 
     def prof(x):
@@ -257,14 +257,17 @@ for i in range(n):
 # lewy mur: jedna prosta linia z domem głównym; góra idzie po dachu (najwyżej w środku, nisko przy końcach – koperta)
 prism_x(0, "ext", XL, 0, [(AY0, 0), (AY1, 0), (AY1, A_EAVE), (AY1 - AW, A_HIGH), (AY0 + AW, A_HIGH), (AY0, A_EAVE)])
 # prawa ściana z oknami (kuchnia ×2, oranżeria – przeszklenie)
-wall(0, "ext", "y", AY0, AY1, AX_IN, AXR, 0, A_EAVE,
+POST = 0.10  # stalowy słup nośny w narożniku oranżerii ❓ 10 × 10 cm
+wall(0, "ext", "y", AY0, AY1 - POST, AX_IN, AXR, 0, A_EAVE,
      [W(12, "Kuchnia (bliżej domu) ❓", 9.95, 1660, 1735, 0.70, "09", "hi", mullions=[400, 1260]),
       W(11, "Kuchnia (dalej) ❓", 12.95, 1570, 1495, 0.93, "09", "hi", mullions=[400, 1170]),
       W(9, "Korytarz do oranżerii", 16.45, 475, 590, 1.40, "09", "hi"),
-      W(13, "Oranżeria – bok (drzwi 2-skrz. + fix)", (O0 + O1) / 2, 2100, 2300, 0.0, "09", "hi", mullions=[850, 1700])])
+      W(13, "Oranżeria – bok (drzwi 2-skrz. + fix przy słupie)", AY1 - POST - 1.06, 2100, 2300, 0.0, "09", "hi", mullions=[850, 1700])])
 # tylna ściana oranżerii z oknem
-wall(0, "ext", "x", 0, AX_IN, O1, AY1, 0, A_EAVE,
-     [W(14, "Oranżeria – tył (fix + drzwi 2-skrz.)", 1.47, 2100, 2300, 0.0, "09", "hi", mullions=[400, 1250])])
+wall(0, "ext", "x", 0, AXR - POST, O1, AY1, 0, A_EAVE,
+     [W(14, "Oranżeria – tył (drzwi 2-skrz. + fix przy słupie)", AXR - POST - 1.06, 2100, 2300, 0.0, "09", "hi", mullions=[850, 1700])])
+# narożnik oranżerii: okna stykają się tylko na stalowym słupie
+box(0, "steel", AXR - POST, AY1 - POST, 0, AXR, AY1, A_EAVE)
 box(0, "ext", XL, O1, 0, 0, AY1, A_EAVE)
 # ścianka kuchnia | pas pomieszczeń: drzwi do spiżarni i przejście do holu
 wall(0, "int", "x", 0, AX_IN, K1, Z0, 0, 2.50, [(0.80, 1.45, 0.0, 2.05, "door"), (1.68, 2.50, 0.0, 2.10, "open")])
@@ -331,13 +334,13 @@ box(2, "ext", XL, YF, F2, 0, YR, EAVE)
 box(2, "ext", W_IN, YF, F2, XR, YR, EAVE)
 # szczyt frontowy z oknem biura 2, szczyt tylny z oknami klatki i biura
 gable(2, YF, 0, F2, [W(2, "Biuro Marceliny (biuro 2, od ulicy)", 2.455, 1015, 1535, F2 + 0.75, "21", "lo", transoms=[885], grid=(3, 2), lintel=True)])
-gable(2, D_IN, YR, F2, [W(8, "Półpiętro 2 (klatka poddasza) ❓ wysokość", 1.03, 960, 935, F2 + 0.42, "09", "hi"),
+gable(2, D_IN, YR, F2, [W(8, "Półpiętro 2 (klatka poddasza) ❓ wysokość", 1.15, 960, 935, F2 + 0.30, "09", "hi"),
                         W(3, "Biuro Michała (od tyłu)", 2.60, 865, 1260, F2 + 0.75, "09", "hi", transoms=[780], grid=(3, 1))])
 # ścianka biuro 2 | tył (drzwi) – po profilu dachu
 gable(2, 3.94, 4.04, F2, [(0.88, 1.59, F2, F2 + 2.05, "door", "-")], inner=True)
 # ścianka klatka | biuro (drzwi)
 wall(2, "int", "y", 4.04, D_IN, 1.78, 1.89, F2, F2 + 2.60, [(4.12, 4.82, F2, F2 + 2.05, "door")])
-box(2, "rail", 0.0, 5.39, F2, 1.045, 5.44, F2 + 1.0)
+box(2, "rail", 0.45, 5.39, F2, 1.045, 5.44, F2 + 1.0)
 # komin przez poddasze i ponad dach
 box(2, "chim", W_IN - 0.32, 1.55, F2, XR, 2.37, RIDGE + 0.35)
 
@@ -500,6 +503,23 @@ GARDEN_ITEMS = [
     ("Przejście przy domu", "ambrowiec, 3 cisy kolumnowe, 3 hortensje, różanecznik, 2 bambusy; 6 kinkietów"),
 ]
 
+# okno dachowe (Velux) w biurze 2 – w osi pokoju ❓ połać lewa (prawą zajmuje komin), rozmiar 78 × 118 (MK06), wysokość na połaci
+VX_W, VX_L = 0.78, 1.18
+VY_C = 3.94 / 2
+_dx = VX_L * math.cos(math.radians(PITCH))
+VX0, VX1 = 1.06 - _dx / 2, 1.06 + _dx / 2  # lewa połać (po prawej jest komin) ❓
+
+
+def _rz(x, off):
+    return roof_main_z(x) + off
+slab_poly(3, "velux", [(VX0, VY_C - VX_W / 2, _rz(VX0, 0.07)), (VX0, VY_C + VX_W / 2, _rz(VX0, 0.07)),
+                       (VX1, VY_C + VX_W / 2, _rz(VX1, 0.07)), (VX1, VY_C - VX_W / 2, _rz(VX1, 0.07))], 0.08)
+g = 0.07
+slab_poly(3, "glass", [(VX0 + g, VY_C - VX_W / 2 + g, _rz(VX0 + g, 0.085)), (VX0 + g, VY_C + VX_W / 2 - g, _rz(VX0 + g, 0.085)),
+                       (VX1 - g, VY_C + VX_W / 2 - g, _rz(VX1 - g, 0.085)), (VX1 - g, VY_C - VX_W / 2 + g, _rz(VX1 - g, 0.085))], 0.01)
+E.append({"t": "skylight", "f": 2, "r": [round(VX0, 3), round(VY_C - VX_W / 2, 3), round(VX1, 3), round(VY_C + VX_W / 2, 3)]})
+WINDOWS.append({"poz": "–", "name": "Biuro 2 – okno dachowe (Velux) w osi pokoju ❓ połać i rozmiar", "w": 780, "h": 1180, "open": [780, 1180]})
+
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
     {"f": 1, "name": "Piętro 1", "z": F1, "cut": F1 + 1.2, "ceil": F1 + H1},
@@ -523,6 +543,8 @@ ASSUMPTIONS = [
     ("Ogród – skala", "przeliczone z rzutu 1:50 (ok. ±20 cm)", "projekt ogrodu, luty 2025"),
     ("Parkany", "1,80 m", "do zmierzenia"),
     ("Drzewa i krzewy", "wysokości po kilku latach (zał.)", "typowe dla odmian"),
+    ("Velux w biurze 2", "lewa połać, 78 × 118 cm (MK06)", "do potwierdzenia: połać i rozmiar"),
+    ("Słup w narożniku oranżerii", "stal 10 × 10 cm", "do zmierzenia"),
 ]
 
 MEAS = [
