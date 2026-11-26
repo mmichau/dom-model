@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dom 1932 – model 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: spokojny, warsztatowy – jak teczka architekta dla właściciela domu
+   IDEA: makieta domu na stole kreślarskim + arkusze rzutów obok
+   PICTURE: duży, obracalny model 3D szeregowca z 1932 r. z przybudówką
+   COLOUR and TYPE: papier kreślarski, cegła brugijska, łupek dachu; Josefin Sans (liternictwo lat 30.) + Source Sans 3
+   LAYOUT: model na całą szerokość z paskiem widoków, pod nim arkusze rzutów i tabela: zmierzone / założone */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#17191c);--paper:light-dark(#fbf9f4,#202328);--ink:light-dark(#23262b,#ece7dd);--mute:light-dark(#625d55,#a9a296);--brick:light-dark(#9c4a32,#d07a5c);--line:light-dark(#d9d1c2,#353a41);--chip:light-dark(#e8e1d3,#2b2f35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Josefin Sans",system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+.lead{color:var(--mute);margin:10px 0 0;max-width:70ch}
+.viewer{position:relative;height:min(74vh,760px);min-height:420px;background:radial-gradient(ellipse at 50% 30%,var(--paper),var(--bg));border-block:1px solid var(--line)}
+.viewer canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.bar{position:absolute;left:max(4vw,16px);right:max(4vw,16px);top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.seg{display:flex;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:3px;pointer-events:auto;box-shadow:0 6px 20px #0002}
+.seg button,.tg{font:600 15px/1 "Source Sans 3",sans-serif;color:var(--ink);background:none;border:0;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.seg button:focus-visible,.tg:focus-visible,.sheet:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.tg{display:flex;align-items:center;gap:6px}.tg input{width:18px;height:18px;accent-color:var(--brick)}
+.hint{position:absolute;left:max(4vw,16px);bottom:12px;font-size:13px;color:var(--mute);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.legend{position:absolute;right:max(4vw,16px);bottom:12px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--mute);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-top:18px}
+.fact{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fact b{display:block;font:700 clamp(22px,2.6vw,28px)/1.1 "Josefin Sans",sans-serif}.fact span{color:var(--mute);font-size:14px}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:zoom-in;display:flex;flex-direction:column;gap:6px;color:#23262b;text-align:left;font:inherit}
+.sheet svg{width:100%;height:auto;display:block}.sheet span{font-weight:600;padding:0 4px 2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}td:nth-child(2){white-space:nowrap}
+.q{color:var(--brick);font-weight:600}
+dialog{border:0;padding:0;background:#fff;max-width:96vw;max-height:94vh;border-radius:10px}dialog::backdrop{background:#000a}
+dialog .in{position:relative;overflow:auto;max-height:94vh}dialog svg{width:min(92vw,900px);height:auto;display:block}
+dialog .x{position:sticky;top:8px;float:right;margin:8px;min-height:44px;min-width:44px;border-radius:22px;border:0;background:#23262b;color:#fff;font:600 15px sans-serif;cursor:pointer;z-index:2}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){.legend{display:none}.seg button,.tg{padding:0 10px;font-size:14px}.viewer{height:68vh}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Dom z 1932 r. – model 3D i rzuty</h1>
+<p class="lead">Pierwsza wersja z planu aktualnego, pomiarów wysokości i planu archiwalnego. Wszystko, czego jeszcze nie zmierzyłeś, jest założeniem i jest wypisane na dole strony.</p>
+</div></header>
+
+<section class="viewer" id="viewer" aria-label="Model 3D domu">
+<div class="bar">
+<div class="seg" role="group" aria-label="Kondygnacja" id="levels">
+<button data-v="all" aria-pressed="true">Cały dom</button><button data-v="0">Parter</button><button data-v="1">Piętro 1</button><button data-v="2">Poddasze</button>
+</div>
+<div class="seg"><label class="tg"><input type="checkbox" id="roof" checked> Dach</label><label class="tg"><input type="checkbox" id="labels" checked> Opisy</label><button id="top" class="tg">Z góry</button><button id="reset" class="tg">Od ulicy</button></div>
+</div>
+<div class="hint" id="hint">Przeciągnij, aby obrócić · kółko lub dwa palce: przybliż</div>
+<div class="legend"><span><i style="background:#a0563d"></i>mury</span><span><i style="background:#ece6db;border:1px solid #bbb"></i>ścianki</span><span><i style="background:#3d434c"></i>dach</span><span><i style="background:#a9d3e6"></i>okna</span><span><i style="background:#b98c5e"></i>schody</span></div>
+</section>
+
+<section class="band"><div class="wrap">
+<div class="facts" id="facts"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Rzuty i przekroje</h2>
+<p class="lead" style="margin:-6px 0 16px">Arkusze A4 w skali 1:100 (przekrój poprzeczny 1:50). Kliknij arkusz, żeby go powiększyć. Wersja PDF do druku leży w folderze <code>Plan_domu\Druk</code>.</p>
+<div class="sheets" id="sheets">__SHEETS__</div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div><h2>Zmierzone</h2><table class="stack"><thead><tr><th>Co</th><th>Wartość</th></tr></thead><tbody id="meas"></tbody></table></div>
+<div><h2>Założone <span class="q">– do zmierzenia</span></h2><table class="stack"><thead><tr><th>Co</th><th>Przyjęto</th><th>Skąd</th></tr></thead><tbody id="assum"></tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">Źródła: plan aktualny (3 rzuty, mur surowy), pomiary właściciela z 26.11.2026, plan archiwalny z 1932 r. (pozwolenie na budowę, Brugia). Model jest poglądowy i nie zastępuje inwentaryzacji.</div></footer>
+
+<dialog id="dlg"><div class="in"><button class="x" id="dlgx" aria-label="Zamknij">✕</button><div id="dlgc"></div></div></dialog>
+
+<script src="__THREE__"></script>
+<script src="__ORBIT__"></script>
+<script>
+{
+const D = __MODEL__;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => v.toFixed(2).replace(".", ",");
+
+// ---- fakty i tabele ----
+const I = D.info;
+document.getElementById("facts").innerHTML = [
+  [fmt(I.width) + " m", "szerokość frontu (zał.)"],
+  [fmt(I.len) + " m", "długość z przybudówką (zał.)"],
+  [fmt(I.ridge) + " m", "kalenica nad podłogą parteru (zał.)"],
+  ["270 / 269 cm", "parter / piętro 1: podłoga–sufit (pomiar)"],
+  ["3 + przybud.", "kondygnacje: parter, piętro, poddasze"]
+].map(([b, s]) => `<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+document.getElementById("meas").innerHTML = D.measured.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
+document.getElementById("assum").innerHTML = D.assumptions.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
+for (const c of document.querySelectorAll(".stack td")) { let i = 0, p = c; while (p = p.previousElementSibling) i++; c.dataset.l = c.closest("table").rows[0].cells[i].textContent; }
+
+// ---- arkusze ----
+const dlg = document.getElementById("dlg"), dlgc = document.getElementById("dlgc");
+for (const s of document.querySelectorAll(".sheet")) s.addEventListener("click", () => {
+  dlgc.innerHTML = s.querySelector("svg").outerHTML;
+  try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
+});
+document.getElementById("dlgx").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+// ---- model 3D ----
+const box = document.getElementById("viewer");
+if (!window.THREE) { document.getElementById("hint").textContent = "Nie udało się wczytać biblioteki 3D – sprawdź połączenie."; }
+else {
+const T = THREE;
+const V = (x, y, z) => new T.Vector3(x, z, -y);
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+box.prepend(renderer.domElement);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(38, 1, 0.1, 400);
+const controls = new T.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 80;
+
+scene.add(new T.HemisphereLight(0xfff6e8, 0x8a8174, 0.75));
+const sun = new T.DirectionalLight(0xffffff, 0.85);
+sun.position.set(-14, 22, 12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70 });
+sun.target.position.set(2.3, 0, -10); scene.add(sun, sun.target);
+
+const clip = new T.Plane(new T.Vector3(0, -1, 0), 100);
+const COL = { ext: 0xa0563d, int: 0xece6db, chim: 0x8e432c, floor: 0xcdbb9c, slab: 0xd8c7a8, glass: 0xa9d3e6, stair: 0xb98c5e, rail: 0x7d776d, roof: 0x3d434c, roof2: 0x5d6269 };
+const MAT = {};
+for (const k in COL) MAT[k] = new T.MeshStandardMaterial({ color: COL[k], roughness: k === "glass" ? 0.1 : 0.85, metalness: 0,
+  transparent: k === "glass", opacity: k === "glass" ? 0.38 : 1, side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });
+const EDGE = new T.LineBasicMaterial({ color: 0x1d1d1b, transparent: true, opacity: 0.28, clippingPlanes: [clip] });
+
+const groups = [0, 1, 2, 3].map(() => new T.Group());
+groups.forEach(g => scene.add(g));
+
+function add(geo, k, f) {
+  const m = new T.Mesh(geo, MAT[k] || MAT.int);
+  m.castShadow = k !== "glass"; m.receiveShadow = true;
+  groups[f].add(m);
+  if (k !== "glass") groups[f].add(new T.LineSegments(new T.EdgesGeometry(geo, 25), EDGE));
+}
+function prismGeo(poly, map) {
+  // poly: [[u,v]...] w płaszczyźnie; map(u,v,w) -> Vector3, w ∈ {0,1}
+  const tri = T.ShapeUtils.triangulateShape(poly.map(p => new T.Vector2(p[0], p[1])), []);
+  const pos = [];
+  const push = (a, b, c) => { for (const q of [a, b, c]) pos.push(q.x, q.y, q.z); };
+  for (const [a, b, c] of tri) {
+    push(map(...poly[a], 0), map(...poly[b], 0), map(...poly[c], 0));
+    push(map(...poly[a], 1), map(...poly[c], 1), map(...poly[b], 1));
+  }
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const a = map(...p, 0), b = map(...q, 0), c = map(...q, 1), d = map(...p, 1);
+    push(a, b, c); push(a, c, d);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
+for (const e of D.elements) {
+  if (e.t === "box") {
+    const [x0, y0, z0, x1, y1, z1] = e.b;
+    const g = new T.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+    g.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+    add(g, e.k, e.f);
+  } else if (e.t === "px") {
+    const [a, b] = e.x;
+    add(prismGeo(e.p, (u, v, w) => V(w ? b : a, u, v)), e.k, e.f);
+  } else if (e.t === "py") {
+    const [a, b] = e.y;
+    add(prismGeo(e.p, (u, v, w) => V(u, w ? b : a, v)), e.k, e.f);
+  } else if (e.t === "slab") {
+    const P = e.p, th = e.th;
+    add(prismGeo(P.map(p => [p[0], p[1]]), (u, v, w) => {
+      const i = P.findIndex(p => Math.abs(p[0] - u) < 1e-6 && Math.abs(p[1] - v) < 1e-6);
+      return V(u, v, P[i][2] - (w ? th : 0));
+    }), e.k, e.f);
+  }
+}
+// teren
+const ground = new T.Mesh(new T.PlaneGeometry(120, 120), new T.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.set(2.3, -0.16, -10); ground.receiveShadow = true; scene.add(ground);
+const grid = new T.GridHelper(60, 60, 0xb5ab98, 0xc7bea9); grid.position.set(2.3, -0.155, -10); scene.add(grid);
+
+// opisy pomieszczeń
+const labels = [0, 1, 2].map(() => new T.Group());
+labels.forEach((g, i) => groups[i].add(g));
+function label(r) {
+  const c = document.createElement("canvas"), s = 2, w = 360, h = 110;
+  c.width = w * s; c.height = h * s;
+  const x = c.getContext("2d"); x.scale(s, s);
+  x.fillStyle = "rgba(251,249,244,.92)"; x.strokeStyle = "rgba(35,38,43,.25)"; x.lineWidth = 2;
+  x.beginPath(); x.roundRect ? x.roundRect(4, 4, w - 8, h - 8, 16) : x.rect(4, 4, w - 8, h - 8); x.fill(); x.stroke();
+  x.fillStyle = "#23262b"; x.textAlign = "center";
+  x.font = "700 40px 'Josefin Sans', sans-serif"; x.fillText(r.name, w / 2, 50);
+  x.font = "400 28px 'Source Sans 3', sans-serif"; x.fillStyle = "#625d55"; x.fillText([r.dims, r.area].filter(Boolean).join(" · "), w / 2, 88);
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, transparent: true }));
+  const [x0, y0, x1, y1] = r.r, [cx, cy] = r.lp || [(x0 + x1) / 2, (y0 + y1) / 2];
+  const zf = D.levels[r.f].z;
+  sp.position.copy(V(cx, cy, zf + 1.1)); sp.scale.set(2.3, 0.7, 1); sp.renderOrder = 10;
+  labels[r.f].add(sp);
+}
+document.fonts && document.fonts.ready.then(() => { D.rooms.forEach(label); render(); });
+if (!document.fonts) D.rooms.forEach(label);
+
+// widoki
+let view = "all";
+const target = V(2.3, 10.5, 3.2);
+function home() { camera.position.copy(V(19.5, -13.5, 15.5)); controls.target.copy(target); controls.update(); }
+function topView() {
+  const lv = view === "all" ? 0 : +view;
+  const t = V(2.3, lv ? 4 : 10.5, D.levels[lv].z);
+  controls.target.copy(t); camera.position.copy(t.clone().add(new T.Vector3(0.01, lv ? 17 : 36, 0.5))); controls.update();
+}
+function apply() {
+  const roofOn = document.getElementById("roof").checked, lab = document.getElementById("labels").checked;
+  const lv = view === "all" ? 3 : +view;
+  groups.forEach((g, i) => g.visible = i <= lv && !(i === 3 && !roofOn));
+  if (view !== "all") groups[3].visible = false;
+  clip.constant = view === "all" ? 100 : D.levels[lv].z + (lv === 2 ? 2.4 : 2.05);
+  labels.forEach((g, i) => g.visible = lab && (view === "all" ? !roofOn && i === 0 : i === lv));
+  document.getElementById("roof").disabled = view !== "all";
+  render();
+}
+const HASH = { all: "", 0: "parter", 1: "pietro-1", 2: "poddasze" };
+function setView(v, fromHash) {
+  view = v;
+  for (const o of document.querySelectorAll("#levels button")) o.setAttribute("aria-pressed", o.dataset.v === v);
+  if (!fromHash) { try { history.replaceState(null, "", HASH[v] ? "#" + HASH[v] : location.pathname); } catch (e) {} }
+  if (v === "1" || v === "2") {
+    const z = D.levels[+v].z;
+    controls.target.copy(V(2.3, 4.0, z)); camera.position.copy(V(13.5, -9.5, z + 12)); controls.update();
+  } else home();
+  apply();
+}
+for (const b of document.querySelectorAll("#levels button")) b.addEventListener("click", () => setView(b.dataset.v));
+function fromHash() {
+  const h = location.hash.slice(1);
+  const v = Object.keys(HASH).find(k => HASH[k] && HASH[k] === h) || "all";
+  setView(v, true);
+}
+addEventListener("hashchange", fromHash);
+document.getElementById("roof").addEventListener("change", apply);
+document.getElementById("labels").addEventListener("change", apply);
+document.getElementById("top").addEventListener("click", () => { topView(); render(); });
+document.getElementById("reset").addEventListener("click", () => { home(); render(); });
+
+let raf = 0;
+function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; controls.update(); renderer.render(scene, camera); }); }
+controls.addEventListener("change", render);
+const ro = new ResizeObserver(() => {
+  const w = box.clientWidth, h = box.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render();
+});
+ro.observe(box);
+renderer.domElement.addEventListener("pointerdown", () => { document.getElementById("hint").style.opacity = 0; }, { once: true });
+{ const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+home(); fromHash();
+if (/[?&]top/.test(location.search)) topView();
+controls.update(); renderer.render(scene, camera);
+window.__ready = true;
+}
+}
+</script>
+</body>
+</html>

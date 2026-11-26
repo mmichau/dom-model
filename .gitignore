@@ -1,0 +1,13 @@
+# wyniki generowania (odtwarzane przez ./build.sh)
+build/
+model.json
+*.svg
+*.png
+plan_*.pdf
+przekroj*.pdf
+ogrod.pdf
+index.html
+test*.html
+# narzędzia
+node_modules/
+__pycache__/

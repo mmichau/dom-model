@@ -1,0 +1,354 @@
+"""Rzuty kondygnacji i przekrój podłużny z model.json (SVG w skali 1:100 na A4)."""
+import json, math, subprocess, sys
+from html import escape
+
+D = json.load(open("model.json", encoding="utf-8"))
+E, ROOMS, LEVELS, INFO = D["elements"], D["rooms"], D["levels"], D["info"]
+S = 10.0  # mm na metr (1:100)
+FONT = "DejaVu Sans, Arial, sans-serif"
+INK, INT, BRICK = "#1d1d1b", "#55524c", "#9c4a32"
+
+
+def t(x, y, s, size=2.6, weight="normal", anchor="middle", fill=INK, rot=None):
+    tr = f' transform="rotate({rot} {x:.2f} {y:.2f})"' if rot is not None else ""
+    return (f'<text x="{x:.2f}" y="{y:.2f}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
+            f'text-anchor="{anchor}" fill="{fill}"{tr}>{escape(s)}</text>')
+
+
+def dim_h(x0, x1, y, label, off=0):
+    return (f'<g stroke="{INK}" stroke-width="0.15"><line x1="{x0:.2f}" y1="{y:.2f}" x2="{x1:.2f}" y2="{y:.2f}"/>'
+            f'<line x1="{x0:.2f}" y1="{y-1.5:.2f}" x2="{x0:.2f}" y2="{y+1.5:.2f}"/><line x1="{x1:.2f}" y1="{y-1.5:.2f}" x2="{x1:.2f}" y2="{y+1.5:.2f}"/>'
+            f'<line x1="{x0-0.8:.2f}" y1="{y+0.8:.2f}" x2="{x0+0.8:.2f}" y2="{y-0.8:.2f}"/><line x1="{x1-0.8:.2f}" y1="{y+0.8:.2f}" x2="{x1+0.8:.2f}" y2="{y-0.8:.2f}"/></g>'
+            + t((x0 + x1) / 2, y - 1.0 + off, label, 2.3))
+
+
+def dim_v(x, y0, y1, label):
+    yt, yb = min(y0, y1), max(y0, y1)
+    return (f'<g stroke="{INK}" stroke-width="0.15"><line x1="{x:.2f}" y1="{yt:.2f}" x2="{x:.2f}" y2="{yb:.2f}"/>'
+            f'<line x1="{x-1.5:.2f}" y1="{yt:.2f}" x2="{x+1.5:.2f}" y2="{yt:.2f}"/><line x1="{x-1.5:.2f}" y1="{yb:.2f}" x2="{x+1.5:.2f}" y2="{yb:.2f}"/>'
+            f'<line x1="{x-0.8:.2f}" y1="{yt+0.8:.2f}" x2="{x+0.8:.2f}" y2="{yt-0.8:.2f}"/><line x1="{x-0.8:.2f}" y1="{yb+0.8:.2f}" x2="{x+0.8:.2f}" y2="{yb-0.8:.2f}"/></g>'
+            + t(x - 1.2, (yt + yb) / 2, label, 2.3, rot=-90))
+
+
+def svg_page(w, h, body):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}">'
+            f'<rect width="{w}" height="{h}" fill="#ffffff"/>{body}</svg>')
+
+
+def title_block(w, h, title, sub, mm_per_m=10, label="skala 1:100 (A4)"):
+    return (f'<g><line x1="12" y1="{h-22}" x2="{w-12}" y2="{h-22}" stroke="{INK}" stroke-width="0.3"/>'
+            + t(12, h - 14, title, 5.0, "bold", "start")
+            + t(12, h - 8, sub, 2.4, anchor="start", fill=INT)
+            + scale_bar(w - 62, h - 29, mm_per_m, label) + "</g>")
+
+
+def scale_bar(x, y, mm=10, label="skala 1:100 (A4)"):
+    out = []
+    n = int(50 // mm)
+    for i in range(n):
+        out.append(f'<rect x="{x+i*mm:.1f}" y="{y}" width="{mm}" height="1.6" fill="{INK if i%2==0 else "#fff"}" stroke="{INK}" stroke-width="0.2"/>')
+    for i in range(0, n + 1):
+        out.append(t(x + i * mm, y + 5, f"{i} m", 2.2))
+    out.append(t(x + n * mm / 2, y - 1.8, label, 2.2))
+    return "".join(out)
+
+
+# ---------------- rzut ----------------
+OX, OY = 82.0, 240.0  # punkt (x=0, y=0) na kartce
+
+
+def P(x, y):
+    return OX + x * S, OY - y * S
+
+
+def set_origin(f):
+    global OY
+    OY = 240.0 if f == 0 else 180.0
+
+
+def plan(level):
+    f, cut = level["f"], level["cut"]
+    set_origin(f)
+    walls, glass, stairs, doors = [], [], [], []
+    for e in E:
+        if e["f"] != f:
+            continue
+        if e["t"] == "box":
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            k = e["k"]
+            if k == "glass":
+                glass.append(e["b"])
+            elif k == "stair":
+                stairs.append(e["b"])
+            elif k in ("ext", "int", "chim", "rail") and z0 <= cut < z1:
+                walls.append((k, x0, y0, x1, y1))
+        elif e["t"] == "px":
+            p = e["p"]
+            if min(z for _, z in p) <= cut:
+                ys = [y for y, _ in p]
+                walls.append((e["k"], e["x"][0], min(ys), e["x"][1], max(ys)))
+        elif e["t"] == "py":
+            p = e["p"]
+            zb = min(z for _, z in p)
+            if zb <= cut and max(z for _, z in p) > cut:
+                xs = [x for x, _ in p]
+                walls.append((e["k"], min(xs), e["y"][0], max(xs), e["y"][1]))
+        elif e["t"] == "door" and e["z"][0] <= cut:
+            doors.append(e)
+    body = []
+    # pomieszczenia – jasne tło
+    for r in ROOMS:
+        if r["f"] != f:
+            continue
+        x0, y0, x1, y1 = r["r"]
+        a, b = P(x0, y1); c, d = P(x1, y0)
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#f6f2ea"/>')
+    # schody
+    for (x0, y0, z0, x1, y1, z1) in stairs:
+        a, b = P(x0, y1); c, d = P(x1, y0)
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#fff" stroke="{INT}" stroke-width="0.18"/>')
+    if stairs:
+        ys = sorted(stairs, key=lambda s: s[2])
+        (sx0, sy0, _, sx1, sy1, _), last = ys[0], ys[-1]
+        xm = (sx0 + sx1) / 2
+        a, b = P(xm, (sy0 + sy1) / 2); c, d = P(xm, (last[1] + last[4]) / 2)
+        body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}" stroke="{INK}" stroke-width="0.25" marker-end="url(#arr)"/>')
+    # ściany
+    for (k, x0, y0, x1, y1) in walls:
+        a, b = P(x0, y1); c, d = P(x1, y0)
+        fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c"}[k]
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"/>')
+    # okna
+    for (x0, y0, z0, x1, y1, z1) in glass:
+        horiz = (x1 - x0) > (y1 - y0)
+        # rozszerz do grubości muru: szukamy muru obok – rysujemy na 0.2 m
+        if horiz:
+            a, b = P(x0, (y0 + y1) / 2 + 0.11); c, d = P(x1, (y0 + y1) / 2 - 0.11)
+        else:
+            a, b = P((x0 + x1) / 2 - 0.11, y1); c, d = P((x0 + x1) / 2 + 0.11, y0)
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#fff" stroke="{INK}" stroke-width="0.2"/>')
+        if horiz:
+            ym = (b + d) / 2
+            body.append(f'<line x1="{a:.2f}" y1="{ym:.2f}" x2="{c:.2f}" y2="{ym:.2f}" stroke="#3b7da0" stroke-width="0.35"/>')
+        else:
+            xm = (a + c) / 2
+            body.append(f'<line x1="{xm:.2f}" y1="{b:.2f}" x2="{xm:.2f}" y2="{d:.2f}" stroke="#3b7da0" stroke-width="0.35"/>')
+    # drzwi: łuk otwierania
+    for e in doors:
+        o0, o1 = e["a"]; c0, c1 = e["c"]; w = (o1 - o0) * S
+        if e["axis"] == "x":
+            hx, hy = P(o0, c1)
+            body.append(f'<path d="M{hx:.2f},{hy:.2f} l0,{-w:.2f} M{hx+w:.2f},{hy:.2f} A{w:.2f},{w:.2f} 0 0 0 {hx:.2f},{hy-w:.2f}" '
+                        f'fill="none" stroke="{INT}" stroke-width="0.18"/>')
+        else:
+            hx, hy = P(c1, o0)
+            body.append(f'<path d="M{hx:.2f},{hy:.2f} l{w:.2f},0 M{hx:.2f},{hy-w:.2f} A{w:.2f},{w:.2f} 0 0 1 {hx+w:.2f},{hy:.2f}" '
+                        f'fill="none" stroke="{INT}" stroke-width="0.18"/>')
+    # opisy pomieszczeń
+    for r in ROOMS:
+        if r["f"] != f:
+            continue
+        x0, y0, x1, y1 = r["r"]
+        cx, cy = P(*(r.get("lp") or ((x0 + x1) / 2, (y0 + y1) / 2)))
+        small = (x1 - x0) < 1.3
+        if small:
+            body.append(t(cx, cy - 0.6, r["name"], 1.9, "bold", rot=-90 if (y1 - y0) > 1.2 and (x1 - x0) < 1.0 else None))
+            if r["area"] and not ((y1 - y0) > 1.2 and (x1 - x0) < 1.0):
+                body.append(t(cx, cy + 2.0, r["area"], 1.8, fill=INT))
+        else:
+            body.append(t(cx, cy - 1.6, r["name"], 3.0 if (x1 - x0) > 2.0 else 2.4, "bold"))
+            if r["dims"]:
+                body.append(t(cx, cy + 1.8, r["dims"], 2.3, fill=INT))
+            body.append(t(cx, cy + 4.6, r["area"], 2.3, fill=INT))
+    # wymiary zewnętrzne
+    XL, XR = D["bounds"]["x"]; YF = D["bounds"]["y"][0]
+    a, _ = P(XL, 0); c, _ = P(XR, 0); _, yb = P(0, YF)
+    body.append(dim_h(a, c, yb + 7, f"{(XR-XL)*100:.0f} (zał.)"))
+    a, _ = P(0, 0); c, _ = P(4.68, 0)
+    body.append(dim_h(a, c, yb + 13, "468 wnętrze"))
+    YR = 8.28
+    top = D["bounds"]["y"][1] if f == 0 else YR
+    xr, _ = P(XR, 0)
+    _, y0p = P(0, YF); _, y1p = P(0, YR)
+    body.append(dim_v(xr + 9, y0p, y1p, f"{(YR-YF)*100:.0f} dom główny (zał.)"))
+    if f == 0:
+        _, y2p = P(0, top)
+        xa, _ = P(2.73, 0)
+        body.append(dim_v(xa + 9, y1p, y2p, f"{(top-YR)*100:.0f} przybudówka (zał.)"))
+        # strzałka ulica
+        _, ys = P(0, YF)
+        body.append(t(OX + 2.34 * S, ys + 20, "ULICA", 2.6, "bold", fill=INT))
+        _, yo = P(0, top)
+        body.append(t(OX + 1.3 * S, yo - 4, "ogródek", 2.4, fill=INT))
+    else:
+        _, ys = P(0, YF)
+        body.append(t(OX + 2.34 * S, ys + 20, "ULICA", 2.6, "bold", fill=INT))
+    sub = {0: "Wymiary pomieszczeń w cm z planu aktualnego (mur surowy); * pomiar w świetle. Grubości murów i okna orientacyjnie (zał.).",
+           1: "Wymiary w cm z planu aktualnego (mur surowy). Wysokość podłoga–sufit 269 cm. Schody schematycznie.",
+           2: "Wymiary w cm z planu aktualnego (mur surowy), w poziomie podłogi; skosy od ścianki kolankowej 60 cm (zał.)."}[f]
+    head = {0: "Parter – rzut", 1: "Piętro 1 – rzut", 2: "Poddasze – rzut"}[f]
+    defs = ('<defs><marker id="arr" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">'
+            f'<path d="M0,0 L6,3 L0,6 z" fill="{INK}"/></marker></defs>')
+    return svg_page(210, 297, defs + "".join(body) + title_block(210, 297, head, sub))
+
+
+# ---------------- przekrój ----------------
+SX = 2.10  # płaszczyzna przekroju (x)
+SOX, SOZ = 42.0, 168.0
+
+
+def Q(y, z):
+    return SOX + (y - D["bounds"]["y"][0]) * S, SOZ - z * S
+
+
+def section():
+    body = []
+    cutb = []
+    for e in E:
+        if e["t"] == "box":
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            if x0 <= SX <= x1 and e["k"] != "floor" or (e["k"] == "floor" and x0 <= SX <= x1):
+                cutb.append((e["k"], y0, z0, y1, z1))
+        elif e["t"] == "py":
+            p = e["p"]
+            xs = [x for x, _ in p]
+            if min(xs) <= SX <= max(xs):
+                # profil górny w SX
+                top = None
+                pts = p[1:-1]
+                for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+                    if xa <= SX <= xb:
+                        top = za + (zb - za) * (SX - xa) / (xb - xa)
+                zb_ = min(z for _, z in p)
+                if top and top > zb_:
+                    cutb.append((e["k"], e["y"][0], zb_, e["y"][1], top))
+        elif e["t"] == "slab":
+            p = e["p"]; th = e["th"]
+            seg = []
+            n = len(p)
+            for i in range(n):
+                a, b = p[i], p[(i + 1) % n]
+                if (a[0] - SX) * (b[0] - SX) <= 0 and a[0] != b[0]:
+                    s = (SX - a[0]) / (b[0] - a[0])
+                    seg.append((a[1] + s * (b[1] - a[1]), a[2] + s * (b[2] - a[2])))
+                elif a[0] == SX:
+                    seg.append((a[1], a[2]))
+            if len(seg) >= 2:
+                seg = sorted(set((round(y, 3), round(z, 3)) for y, z in seg))
+                (ya, za), (yb, zb) = seg[0], seg[-1]
+                pa, pb = Q(ya, za), Q(yb, zb)
+                pc, pd = Q(yb, zb - th), Q(ya, za - th)
+                col = "#3e434b" if e["k"] == "roof" else "#6b6f75"
+                body.append(f'<polygon points="{pa[0]:.2f},{pa[1]:.2f} {pb[0]:.2f},{pb[1]:.2f} {pc[0]:.2f},{pc[1]:.2f} {pd[0]:.2f},{pd[1]:.2f}" fill="{col}"/>')
+    # tło: zarys szczytu domu i przybudówki (widok)
+    YF, YR = D["bounds"]["y"][0], 8.28
+    a, b = Q(YF, INFO["eave"]); c, d = Q(YR, INFO["eave"])
+    body.insert(0, f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}" stroke="#bdb6aa" stroke-width="0.2" stroke-dasharray="1 1"/>')
+    for (k, y0, z0, y1, z1) in cutb:
+        a, b = Q(y0, z1); c, d = Q(y1, z0)
+        fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
+                "glass": "#bfe0ee", "stair": "#d9c3a3"}.get(k, INT)
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"'
+                    + (f' stroke="{INT}" stroke-width="0.1"' if k == "stair" else "") + "/>")
+    # teren
+    a, b = Q(D["bounds"]["y"][0] - 1.5, -0.15); c, _ = Q(D["bounds"]["y"][1] + 1.5, 0)
+    body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{b:.2f}" stroke="{INK}" stroke-width="0.5"/>')
+    # rzędne
+    marks = [(0, "±0,00 podłoga parteru"), (2.70, "+2,70 sufit parteru"), (3.00, "+3,00 podłoga piętra (zał.)"),
+             (5.69, "+5,69 sufit piętra"), (6.00, "+6,00 podłoga poddasza (zał.)"),
+             (INFO["eave"], f"+{INFO['eave']:.2f} okap (zał.)".replace(".", ",")),
+             (INFO["ridge"], f"+{INFO['ridge']:.2f} kalenica (zał.)".replace(".", ","))]
+    xm = SOX - 4
+    for z, s in marks:
+        _, zz = Q(0, z)
+        body.append(f'<line x1="{xm-2:.2f}" y1="{zz:.2f}" x2="{xm+2:.2f}" y2="{zz:.2f}" stroke="{INK}" stroke-width="0.2"/>')
+        body.append(t(xm - 3, zz + 0.8, s, 2.0, anchor="end"))
+    xa_, za_ = Q(15.0, INFO["a_high"] + 0.9)
+    body.append(t(xa_, za_, "dach przybudówki: okap +2,70, przy lewym murze +3,60 (zał.); w przekroju (x = 210) ok. +2,90", 2.0, fill=INT))
+    # nazwy pomieszczeń przecinanych
+    for r in ROOMS:
+        x0, y0, x1, y1 = r["r"]
+        if x0 <= SX <= x1:
+            zf = [0.0, 3.0, 6.0][r["f"]]
+            cx, cz = Q((y0 + y1) / 2, zf + 1.3)
+            body.append(t(cx, cz, r["name"], 2.4, "bold"))
+    # wysokości pomieszczeń
+    for (y, z0, z1, s) in [(0.7, 0, 2.70, "270"), (7.2, 0, 2.70, "270"), (0.7, 3.0, 5.69, "269"), (7.2, 3.0, 5.69, "269")]:
+        a, b = Q(y, z0); _, d = Q(y, z1)
+        body.append(dim_v(a, b, d, s))
+    a, _ = Q(D["bounds"]["y"][0], 0); c, _ = Q(D["bounds"]["y"][1], 0)
+    body.append(dim_h(a, c, SOZ + 8, f"ok. {INFO['len']*100:.0f} cm długości budynku (zał.)"))
+    sub = f"Przekrój podłużny przez dom i przybudówkę (x = {SX*100:.0f} cm od lewego muru). Wysokości 270 i 269 – pomiar; reszta: założenia (zał.)."
+    return svg_page(297, 210, "".join(body) + title_block(297, 210, "Przekrój podłużny A–A", sub))
+
+
+def cross(Y=2.0):
+    """Przekrój poprzeczny B–B przez dom główny (1:50)."""
+    SC = 20.0
+    ox, oz = 105.0 - 2.34 * SC, 250.0
+
+    def R(x, z):
+        return ox + x * SC, oz - z * SC
+    body = []
+    for e in E:
+        if e["t"] == "box":
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            if y0 <= Y <= y1 and x1 < 4.9 and x0 > -0.2:
+                fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
+                        "glass": "#bfe0ee", "stair": "#d9c3a3"}.get(e["k"], INT)
+                a, b = R(x0, z1); c, d = R(x1, z0)
+                body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"/>')
+        elif e["t"] == "py" and e["y"][0] <= Y <= e["y"][1]:
+            pts = " ".join("%.2f,%.2f" % R(x, z) for x, z in e["p"])
+            body.append(f'<polygon points="{pts}" fill="{INT if e["k"]=="int" else INK}"/>')
+        elif e["t"] == "slab" and e["k"] == "roof":
+            p, th = e["p"], e["th"]
+            seg = []
+            for i in range(len(p)):
+                a, b = p[i], p[(i + 1) % len(p)]
+                if (a[1] - Y) * (b[1] - Y) < 0:
+                    s = (Y - a[1]) / (b[1] - a[1])
+                    seg.append((a[0] + s * (b[0] - a[0]), a[2] + s * (b[2] - a[2])))
+            if len(seg) == 2:
+                (xa, za), (xb, zb) = seg
+                pts = [R(xa, za), R(xb, zb), R(xb, zb - th), R(xa, za - th)]
+                body.append('<polygon points="' + " ".join("%.2f,%.2f" % q for q in pts) + '" fill="#3e434b"/>')
+    a, b = R(-1.0, -0.15); c, _ = R(5.7, 0)
+    body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{b:.2f}" stroke="{INK}" stroke-width="0.5"/>')
+    for r in ROOMS:
+        x0, y0, x1, y1 = r["r"]
+        if y0 <= Y <= y1:
+            zf = [0.0, 3.0, 6.0][r["f"]]
+            cx, cz = R((x0 + x1) / 2, zf + 1.4)
+            body.append(t(cx, cz, r["name"], 3.0, "bold"))
+    for z, s in [(0, "±0,00"), (2.70, "+2,70 sufit"), (3.00, "+3,00 (zał.)"), (5.69, "+5,69 sufit"), (6.00, "+6,00 (zał.)"),
+                 (INFO["eave"], "+6,60 okap (zał.)"), (INFO["ridge"], "+9,69 kalenica (zał.)")]:
+        _, zz = R(0, z)
+        xm, _ = R(-0.55, 0)
+        body.append(f'<line x1="{xm-2:.2f}" y1="{zz:.2f}" x2="{xm+2:.2f}" y2="{zz:.2f}" stroke="{INK}" stroke-width="0.2"/>')
+        body.append(t(xm - 3, zz + 0.8, s, 2.2, anchor="end"))
+    a, b = R(3.7, 0); _, d = R(0, 2.70); body.append(dim_v(a, b, d, "270"))
+    a, b = R(3.7, 3.0); _, d = R(0, 5.69); body.append(dim_v(a, b, d, "269"))
+    a, b = R(0.4, 6.0); _, d = R(0, 6.6); body.append(dim_v(a, b, d, "60"))
+    a, _ = R(-0.16, 0); c, _ = R(4.84, 0); _, y = R(0, -0.15)
+    body.append(dim_h(a, c, y + 8, "500 (zał.)"))
+    body.append(dim_h(R(0, 0)[0], R(4.68, 0)[0], y + 14, "468"))
+    kx, kz = R(0.2, 8.3)
+    body.append(t(kx, kz, "dach ok. 51° (zał.)", 2.4, anchor="end", fill=INT))
+    sub = f"Przekrój poprzeczny przez salon, sypialnię i biuro 2 (y = {Y*100:.0f} cm od ściany frontowej). Wysokości 270 i 269 – pomiar."
+    return svg_page(210, 297, "".join(body) + title_block(210, 297, "Przekrój poprzeczny B–B", sub, 20, "skala 1:50 (A4)"))
+
+
+if __name__ == "__main__":
+    files = []
+    for lv in LEVELS:
+        fn = f"plan_{lv['f']}.svg"
+        open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
+    open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
+    open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")
+    pdfs = []
+    for fn in files:
+        out = fn.replace(".svg", ".pdf")
+        subprocess.run(["rsvg-convert", "-f", "pdf", "-o", out, fn], check=True)
+        pdfs.append(out)
+    print("ok", files)
