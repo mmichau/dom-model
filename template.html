@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dom 1932 – model 3D</title>
+<title>Dom – model 3D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -151,7 +151,7 @@ sun.target.position.set(2.3, 0, -15); scene.add(sun, sun.target);
 
 const clip = new T.Plane(new T.Vector3(0, -1, 0), 100);
 const COL = { ext: 0xa0563d, int: 0xece6db, chim: 0x8e432c, floor: 0xcdbb9c, slab: 0xd8c7a8, glass: 0xa9d3e6, stair: 0xb98c5e, rail: 0x7d776d, roof: 0x3d434c, roof2: 0x5d6269,
-  fr21: 0x89ac76, fr09: 0x31372b, door: 0x31372b, pave: 0x9aa1a7, bed: 0x5f7d45, deck: 0xa47b52, wood: 0x8a5d3b, fence: 0x7d5c3e, alu: 0xc4c8cc, water: 0x5fa8d3, green: 0x4f7d3a, trunk: 0x6b4f3a };
+  fr21: 0x89ac76, fr09: 0x31372b, door: 0x31372b, pave: 0x9aa1a7, bed: 0x5f7d45, deck: 0xa47b52, wood: 0x8a5d3b, fence: 0x7d5c3e, alu: 0xc4c8cc, water: 0x5fa8d3, green: 0x4f7d3a, trunk: 0x6b4f3a, lintel: 0x8a4630, sill: 0xcfc9bb };
 const MAT = {};
 for (const k in COL) MAT[k] = new T.MeshStandardMaterial({ color: COL[k], roughness: k === "glass" ? 0.1 : 0.85, metalness: 0,
   transparent: k === "glass", opacity: k === "glass" ? 0.38 : 1, side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });

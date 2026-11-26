@@ -54,13 +54,13 @@ def box(f, k, x0, y0, z0, x1, y1, z1):
 WINDOWS = []  # lista okien z oferty (do tabeli)
 
 
-def W(poz, name, center, w_mm, h_mm, sill, color, out, transoms=(), mullions=(), panel=0, door_below=0.0):
+def W(poz, name, center, w_mm, h_mm, sill, color, out, transoms=(), mullions=(), panel=0, door_below=0.0, grid=None, lintel=False):
     """Okno z oferty Malec (gabaryt ramy w mm). Otwór w murze = rama + ok. 2 cm (po 1 cm z każdej strony).
     sill – spód otworu nad podłogą (m); door_below – drzwi pod oknem (np. nadświetle nad drzwiami)."""
     wo, ho = w_mm / 1000 + 0.02, h_mm / 1000 + 0.02
     o0, o1 = center - wo / 2, center + wo / 2
     spec = {"poz": poz, "name": name, "w": w_mm, "h": h_mm, "color": color, "out": out, "tr": list(transoms),
-            "mu": list(mullions), "panel": panel, "z0": sill + (0.0 if sill + door_below < 0.005 else 0.01) + door_below}
+            "mu": list(mullions), "panel": panel, "grid": grid, "lintel": lintel, "z0": sill + (0.0 if sill + door_below < 0.005 else 0.01) + door_below}
     WINDOWS.append({"poz": poz, "name": name, "w": w_mm, "h": h_mm, "open": [round(wo * 1000), round(ho * 1000)]})
     return (round(o0, 3), round(o1, 3), round(sill, 3), round(sill + door_below + ho, 3), "win", spec)
 
@@ -95,6 +95,32 @@ def frame(f, axis, o0, o1, c0, c1, spec):
         b(a0, a1, z0, z0 + spec["panel"] / 1000, k, d0 + 0.015, d1 - 0.015)
     m = (d0 + d1) / 2
     b(a0 + t / 2, a1 - t / 2, z0 + t / 2, z0 + h - t / 2, "glass", m - 0.006, m + 0.006)
+    # szprosy wiedeńskie (24 mm) w nadświetlu – podział wg elewacji z 1932 r.
+    if spec.get("grid") and spec["tr"]:
+        cols, rows = spec["grid"]
+        zt = z0 + max(spec["tr"]) / 1000 + t / 2
+        zb_ = z0 + h - t
+        ga0, ga1 = a0 + t, a1 - t
+        sb = 0.026
+        for i in range(1, cols):
+            ax = ga0 + (ga1 - ga0) * i / cols
+            b(ax - sb / 2, ax + sb / 2, zt, zb_, k, m - 0.018, m + 0.018)
+        for j in range(1, rows):
+            zz = zt + (zb_ - zt) * j / rows
+            b(ga0, ga1, zz - sb / 2, zz + sb / 2, k, m - 0.018, m + 0.018)
+    # parapet zewnętrzny (kamień) i nadproże z cegły na rąb (elewacja frontowa)
+    face = c0 if spec["out"] == "lo" else c1
+    sgn = -1 if spec["out"] == "lo" else 1
+    zop = spec["z0"] - 0.01
+    if zop > 0.3:
+        e0, e1 = sorted((face - sgn * 0.08, face + sgn * 0.06))
+        b(o0 - 0.06, o1 + 0.06, zop - 0.06, zop, "sill", e0, e1)
+    if spec.get("lintel"):
+        e0, e1 = sorted((face - sgn * 0.02, face + sgn * 0.025))
+        zh = z0 + h + 0.01
+        b(o0 - 0.10, o1 + 0.10, zh, zh + 0.34, "lintel", e0, e1)
+        e0, e1 = sorted((face - sgn * 0.02, face + sgn * 0.05))
+        b(o0 - 0.14, o1 + 0.14, zh + 0.34, zh + 0.40, "sill", e0, e1)
     E.append({"t": "win", "f": f, "axis": axis, "a": [round(o0, 3), round(o1, 3)], "c": [c0, c1], "z": [round(z0, 3), round(z0 + h, 3)],
               "poz": spec["poz"], "frame": [spec["w"], spec["h"]], "door": z0 < 0.05 + (spec["z0"] - z0)})
     if z0 > spec.get("_floor", -1) and spec.get("door_leaf"):
@@ -196,8 +222,12 @@ wall(0, "ext", "y", YF, YR, XL, 0, 0, F1)
 wall(0, "ext", "y", YF, YR, W_IN, XR, 0, F1)
 # front: drzwi wejściowe + okno salonu
 wall(0, "ext", "x", 0, W_IN, YF, 0, 0, F1,
-     [W(4, "Okienko nad drzwiami wejściowymi (+ drzwi)", 0.62, 1015, 480, 0.0, "21", "lo", door_below=2.15),
-      W(1, "Salon", 3.095, 2125, 1985, 0.55, "21", "lo", transoms=[1285])])
+     [W(4, "Okienko nad drzwiami wejściowymi (+ drzwi)", 0.62, 1015, 480, 0.0, "21", "lo", door_below=2.15, lintel=True),
+      W(1, "Salon", 3.095, 2125, 1985, 0.55, "21", "lo", transoms=[1285], grid=(7, 2), lintel=True)])
+# obramienie drzwi wejściowych: pilastry z cegły z kamiennymi głowicami (wg elewacji 1932)
+for px_ in (0.10 - 0.20, 1.14):
+    box(0, "lintel", px_, YF - 0.07, 0, px_ + 0.20, YF, 2.55)
+    box(0, "sill", px_ - 0.02, YF - 0.09, 2.55, px_ + 0.22, YF, 2.62)
 # narożniki frontu
 box(0, "ext", XL, YF, 0, 0, 0, F1); box(0, "ext", W_IN, YF, 0, XR, 0, F1)
 # tył domu głównego: drzwi 77 do kuchni, okno 156 jadalni (na zewnątrz, na przejście)
@@ -270,8 +300,8 @@ slab_with_hole(1, H0, F1, (0, 4.90, 0.87, D_IN))
 wall(1, "ext", "y", YF, YR, XL, 0, F1, F2)
 wall(1, "ext", "y", YF, YR, W_IN, XR, F1, F2)
 wall(1, "ext", "x", 0, W_IN, YF, 0, F1, F2,
-     [W(5, "Sypialnia – okno lewe", 1.235, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660]),
-      W(5, "Sypialnia – okno prawe", 3.375, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660])])
+     [W(5, "Sypialnia – okno lewe", 1.235, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660], grid=(4, 2), lintel=True),
+      W(5, "Sypialnia – okno prawe", 3.375, 1320, 1915, F1 + 0.55, "21", "lo", transoms=[1185], mullions=[660], grid=(4, 2), lintel=True)])
 box(1, "ext", XL, YF, F1, 0, 0, F2); box(1, "ext", W_IN, YF, F1, XR, 0, F2)
 wall(1, "ext", "x", 0, W_IN, D_IN, YR, F1, F2,
      [W(7, "Półpiętro 1 (klatka) ❓ wysokość", 0.85, 970, 1230, F1 + 1.25, "09", "hi"),
@@ -300,9 +330,9 @@ slab_with_hole(2, F1 + H1, F2, (0, 5.44, 1.70, 7.95))
 box(2, "ext", XL, YF, F2, 0, YR, EAVE)
 box(2, "ext", W_IN, YF, F2, XR, YR, EAVE)
 # szczyt frontowy z oknem biura 2, szczyt tylny z oknami klatki i biura
-gable(2, YF, 0, F2, [W(2, "Biuro Marceliny (biuro 2, od ulicy)", 2.455, 1015, 1535, F2 + 0.75, "21", "lo", transoms=[885])])
+gable(2, YF, 0, F2, [W(2, "Biuro Marceliny (biuro 2, od ulicy)", 2.455, 1015, 1535, F2 + 0.75, "21", "lo", transoms=[885], grid=(3, 2), lintel=True)])
 gable(2, D_IN, YR, F2, [W(8, "Półpiętro 2 (klatka poddasza) ❓ wysokość", 1.03, 960, 935, F2 + 0.42, "09", "hi"),
-                        W(3, "Biuro Michała (od tyłu)", 2.60, 865, 1260, F2 + 0.75, "09", "hi", transoms=[780])])
+                        W(3, "Biuro Michała (od tyłu)", 2.60, 865, 1260, F2 + 0.75, "09", "hi", transoms=[780], grid=(3, 1))])
 # ścianka biuro 2 | tył (drzwi) – po profilu dachu
 gable(2, 3.94, 4.04, F2, [(0.88, 1.59, F2, F2 + 2.05, "door", "-")], inner=True)
 # ścianka klatka | biuro (drzwi)

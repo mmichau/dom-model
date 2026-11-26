@@ -255,7 +255,7 @@ def section():
     for (k, y0, z0, y1, z1) in cutb:
         a, b = Q(y0, z1); c, d = Q(y1, z0)
         fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
-                "glass": "#bfe0ee", "stair": "#d9c3a3"}.get(k, INT)
+                "glass": "#bfe0ee", "stair": "#d9c3a3", "lintel": BRICK, "sill": "#bdb6a6", "fr21": "#89ac76", "fr09": "#31372b", "door": "#31372b"}.get(k, INT)
         body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"'
                     + (f' stroke="{INT}" stroke-width="0.1"' if k == "stair" else "") + "/>")
     # teren
@@ -303,7 +303,7 @@ def cross(Y=2.0):
             x0, y0, z0, x1, y1, z1 = e["b"]
             if y0 <= Y <= y1 and x1 < 4.9 and x0 > -0.2:
                 fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
-                        "glass": "#bfe0ee", "stair": "#d9c3a3"}.get(e["k"], INT)
+                        "glass": "#bfe0ee", "stair": "#d9c3a3", "lintel": BRICK, "sill": "#bdb6a6", "fr21": "#89ac76", "fr09": "#31372b", "door": "#31372b"}.get(e["k"], INT)
                 a, b = R(x0, z1); c, d = R(x1, z0)
                 body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"/>')
         elif e["t"] == "py" and e["y"][0] <= Y <= e["y"][1]:
