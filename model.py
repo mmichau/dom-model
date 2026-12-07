@@ -43,6 +43,11 @@ Z0 = K1 + T_A; Z1 = Z0 + 4.34            # pas: spiżarnia/łazienka/pralnia + h
 O0 = Z1 + T_A; O1 = O0 + 2.95            # oranżeria
 AY1 = O1 + 0.20                          # tylna ściana oranżerii ❓ 20 cm
 
+# posadzka parteru (od góry): chape + PUR + chudziak
+CHAPE = 0.07       # ❓ średnia grubość chape (różna per pomieszczenie)
+PUR = 0.11         # pianka PUR natryskowa (właściciel)
+CHUD = 0.11        # chudziak (właściciel, 07.12.2026)
+
 E = []      # elementy
 ROOMS = []  # pomieszczenia (etykiety)
 
@@ -215,8 +220,8 @@ def gable(f, y0, y1, zbot, ops=(), inner=False):
 
 # ================= PARTER (f=0) =================
 # posadzka
-box(0, "floor", XL, YF, -0.15, XR, YR, 0)
-box(0, "floor", XL, AY0, -0.15, AXR, AY1, 0)
+box(0, "floor", XL, YF, -CHAPE, XR, YR, 0)
+box(0, "floor", XL, AY0, -CHAPE, AXR, AY1, 0)
 # mury boczne domu głównego (lewy i prawy) – kondygnacja 0..F1
 wall(0, "ext", "y", YF, YR, XL, 0, 0, F1)
 wall(0, "ext", "y", YF, YR, W_IN, XR, 0, F1)
@@ -520,12 +525,67 @@ slab_poly(3, "glass", [(VX0 + g, VY_C - VX_W / 2 + g, _rz(VX0 + g, 0.085)), (VX0
 E.append({"t": "skylight", "f": 2, "r": [round(VX0, 3), round(VY_C - VX_W / 2, 3), round(VX1, 3), round(VY_C + VX_W / 2, 3)]})
 WINDOWS.append({"poz": "–", "name": "Biuro 2 – okno dachowe (Velux) w osi pokoju ❓ połać i rozmiar", "w": 780, "h": 1180, "open": [780, 1180]})
 
+# ================= POD POSADZKĄ (f=5): warstwy i kanalizacja =================
+# Warstwy posadzki parteru od góry: chape (różna) + PUR 11 cm + chudziak 11 cm.
+CH_TOP = -(CHAPE + PUR)       # wierzch chudziaka
+CH_BOT = CH_TOP - CHUD        # spód chudziaka
+PR = 0.055                    # promień rury Ø 110
+
+for (x0, y0, x1, y1) in [(0, 0, W_IN, D_IN), (0, AY0, AX_IN, O1)]:
+    box(5, "chud", x0, y0, CH_BOT, x1, y1, CH_TOP)
+    box(5, "pur", x0, y0, CH_TOP, x1, y1, CH_TOP + PUR)
+
+# głębokości osi rur (od spodu chudziaka w dół; odczyt właściciela)
+Z_DEEP = CH_BOT - 0.40 - PR   # dom główny, dolna warstwa: szara do ulicy + deszczówka (ok. 40 cm pod chudziakiem)
+Z_UP = CH_BOT - 0.03 - PR     # dom główny, górna warstwa: piony z piętra (kilka cm pod chudziakiem)
+Z_ANX = CH_BOT - 0.125 - PR   # przybudówka: szara (10–15 cm pod chudziakiem)
+Z_WC = Z_ANX - 2 * PR - 0.01  # przybudówka: WC do szamba, 1 cm pod szarą
+OUT = 0.30                    # rury wyprowadzone 30 cm za lico muru (dalej – następny etap)
+XW = W_IN + 0.08              # oś pionów w prawym murze (strona kominka)
+A_OUT = AXR + OUT             # za prawą ścianą przybudówki
+R_OUT = YR + OUT              # za tylną ścianą domu głównego
+PIPES = []                    # (kod, opis, układ) do tabeli
+
+
+def pipe(k, code, desc, pts, sysname):
+    E.append({"t": "pipe", "f": 5, "k": k, "r": PR, "code": code, "p": [[round(v, 3) for v in q] for q in pts]})
+    PIPES.append((code, desc, sysname))
+
+
+def ay(d):
+    """y w przybudówce: d = odległość od tylnej ściany domu głównego (odczyt z planu z opisami)"""
+    return YR - 0.09 + d
+
+# --- dom główny, dolna warstwa
+pipe("p_grey", "S1", "Szara woda do ulicy – ukośnie pod jadalnią i salonem (ok. 40 cm pod chudziakiem)",
+     [(3.45, R_OUT, Z_DEEP), (3.45, D_IN, Z_DEEP), (3.10, 0, Z_DEEP), (3.10, YF - OUT, Z_DEEP)], "szary → ulica")
+pipe("p_rain", "D1", "Deszczówka do ulicy – równolegle do S1 (po stronie ulicy jeszcze niepodpięta)",
+     [(3.70, R_OUT, Z_DEEP), (3.70, D_IN, Z_DEEP), (3.35, 0, Z_DEEP), (3.35, YF - OUT, Z_DEEP)], "deszczówka → ulica")
+# --- dom główny, górna warstwa: piony z łazienki na piętrze 1 w prawym murze
+pipe("p_wc", "K4", "WC z piętra 1 – pion w prawym murze, pod jadalnią do tylnej ściany",
+     [(XW, 5.80, F1), (XW, 5.80, Z_UP), (3.40, 6.50, Z_UP), (3.40, R_OUT, Z_UP)], "sanitarny → szambo")
+pipe("p_grey", "K5", "Prysznic, umywalki, wanna z piętra 1 – pion w prawym murze",
+     [(XW, 6.90, F1), (XW, 6.90, Z_UP), (3.80, 6.90, Z_UP), (3.80, R_OUT, Z_UP)], "szary → studzienka")
+# --- przybudówka
+XC = 2.07                     # rura zbiorcza wzdłuż prawej ściany
+Y_K1, Y_LZ, Y_WC, Y_PR, Y_K6 = ay(1.86), ay(7.74), ay(8.52), ay(9.95), ay(10.25)
+pipe("p_grey", "S2", "Szara rura zbiorcza przybudówki – wzdłuż ściany z oknami, wyjście przez prawą ścianę przy kuchni",
+     [(XC, Y_PR, Z_ANX), (XC, Y_K1, Z_ANX), (A_OUT, Y_K1, Z_ANX)], "szary → studzienka")
+pipe("p_grey", "K1", "Kuchnia – odpływ (kolano w górę)", [(1.90, Y_K1, 0), (1.90, Y_K1, Z_ANX), (XC, Y_K1, Z_ANX)], "szary")
+pipe("p_grey", "K3", "Pralnia – odpływ", [(0.87, Y_PR, 0), (0.87, Y_PR, Z_ANX), (XC, Y_PR, Z_ANX)], "szary")
+pipe("p_grey", "Ł1", "Łazienka na dole – umywalka / prysznic", [(1.08, Y_LZ, 0), (1.08, Y_LZ, Z_ANX), (XC, Y_LZ, Z_ANX)], "szary")
+pipe("p_wc", "K2", "WC na dole – osobno, 1 cm pod szarą, przez prawą ścianę prosto do szamba",
+     [(1.17, Y_WC, 0), (1.17, Y_WC, Z_WC), (A_OUT, Y_WC, Z_WC)], "sanitarny → szambo")
+pipe("p_pass", "K6", "Przepust z pralni na ogródek (pusta rura, rezerwa)",
+     [(1.39, Y_K6, 0), (1.39, Y_K6, Z_ANX), (A_OUT, Y_K6, Z_ANX)], "przepust")
+
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
     {"f": 1, "name": "Piętro 1", "z": F1, "cut": F1 + 1.2, "ceil": F1 + H1},
     {"f": 2, "name": "Poddasze", "z": F2, "cut": F2 + 0.35, "ceil": None},
     {"f": 3, "name": "Dach", "z": 0, "cut": 0, "ceil": None},
     {"f": 4, "name": "Ogród", "z": 0, "cut": 1.0, "ceil": None},
+    {"f": 5, "name": "Pod posadzką", "z": CH_BOT, "cut": 0, "ceil": None},
 ]
 
 ASSUMPTIONS = [
@@ -545,9 +605,14 @@ ASSUMPTIONS = [
     ("Drzewa i krzewy", "wysokości po kilku latach (zał.)", "typowe dla odmian"),
     ("Velux w biurze 2", "lewa połać, 78 × 118 cm (MK06)", "do potwierdzenia: połać i rozmiar"),
     ("Słup w narożniku oranżerii", "stal 10 × 10 cm", "do zmierzenia"),
+    ("Wylewka (chape) na parterze", "7 cm", "w rzeczywistości różna per pomieszczenie"),
+    ("Kanalizacja – trasy", "z planu z opisami właściciela, ±15 cm", "plan + zdjęcia z budowy 2024/25"),
+    ("Kanalizacja – spadki", "pominięte (rury poziomo)", "głębokości: 40 / kilka / 10–15 cm pod chudziakiem"),
+    ("Kanalizacja za murem", "ucięta 30 cm za murem", "szambo, studzienka, rynny – następny etap"),
 ]
 
 MEAS = [
+    ("Chudziak / pianka PUR pod posadzką parteru", "11 cm / 11 cm"),
     ("Salon, jadalnia: podłoga–sufit", "ok. 270 cm"),
     ("Sypialnia, łazienka piętro 1: podłoga–sufit", "269 cm"),
     ("Salon", "316 × 395,5 cm"),
@@ -559,7 +624,7 @@ DATA = {
     "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE, "plot": [YF, GY1]},
     "info": {"eave": EAVE, "ridge": RIDGE, "pitch": PITCH, "len": AY1 - YF, "width": XR - XL,
              "annex": [AXR - XL, AY1 - AY0], "a_eave": A_EAVE, "a_high": A_HIGH},
-    "assumptions": ASSUMPTIONS, "measured": MEAS, "windows": WINDOWS,
+    "assumptions": ASSUMPTIONS, "pipes": PIPES, "under": {"ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
     "garden": {"items": GARDEN_ITEMS, "labels": GLABELS, "plants": PLANTS, "end": GY1, "len": GY1 - AY1},
 }
 

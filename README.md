@@ -47,7 +47,7 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 ## Praca z wersjami
 
 - Każda zmiana danych = jeden commit, np. `git commit -am "Velux biuro 2: rozmiar MK04"`.
-- Ważne wersje oznaczone tagami `v1`…`v5`; kolejne: `git tag v6`.
+- Ważne wersje oznaczone tagami `v1`…`v6`; kolejne: `git tag v7`.
 - Historia wymiarów: `git log -p model.py`; różnice między wersjami: `git diff v4 v5 -- model.py`.
 - Notatki do każdej wersji (co zmierzone, co założone): vault Obsidian `Dom/Plan_domu/04_Model_3D.md`.
 
@@ -60,4 +60,5 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 | v3 | przejścia bez drzwi (jadalnia–kuchnia, kuchnia–hol, hol–oranżeria), drzwi sypialni i biura 2 do wewnątrz |
 | v4 | szprosy w nadświetlach, nadproża z cegły na rąb, parapety, pilastry przy drzwiach (wg elewacji 1932) |
 | v5 | stalowy słup w narożniku oranżerii, Velux w biurze 2 |
+| v6 | warstwy pod posadzką parteru (chape zał., PUR 11, chudziak 11) i kanalizacja Ø 110: trasy, głębokości, piony z piętra; arkusz „Parter – kanalizacja” |
 | – | `render.py`: render fotorealistyczny (Blender/Cycles) |

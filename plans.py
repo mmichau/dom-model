@@ -53,6 +53,32 @@ def scale_bar(x, y, mm=10, label="skala 1:100 (A4)"):
     return "".join(out)
 
 
+PIPE_COL = {"p_grey": "#e07a2e", "p_wc": "#b2402a", "p_rain": "#3d86c6", "p_pass": "#4f9a3a"}
+
+
+def pipe_cut(axis, at, proj):
+    """Rury w przekroju: odcinek przecinający płaszczyznę -> kółko, odcinek wzdłuż płaszczyzny (±0,3 m) -> pas.
+    axis 0: płaszczyzna x = at (współrzędne w przekroju: y, z); axis 1: płaszczyzna y = at (x, z)."""
+    out = []
+    o = 1 - axis
+    for e in E:
+        if e["t"] != "pipe":
+            continue
+        col, r = PIPE_COL[e["k"]], e["r"]
+        for a, b in zip(e["p"], e["p"][1:]):
+            if abs(a[axis] - b[axis]) < 1e-6:
+                if abs(a[axis] - at) < 0.3:
+                    (u0, z0), (u1, z1) = proj(a[o], a[2]), proj(b[o], b[2])
+                    w = (proj(0, 0)[1] - proj(0, r)[1]) * 2
+                    out.append(f'<line x1="{u0:.2f}" y1="{z0:.2f}" x2="{u1:.2f}" y2="{z1:.2f}" stroke="{col}" stroke-width="{w:.2f}" stroke-linecap="butt" opacity="0.9"/>')
+            elif (a[axis] - at) * (b[axis] - at) < 0:
+                s_ = (at - a[axis]) / (b[axis] - a[axis])
+                u, z = proj(a[o] + s_ * (b[o] - a[o]), a[2] + s_ * (b[2] - a[2]))
+                rr = proj(0, 0)[1] - proj(0, r)[1]
+                out.append(f'<circle cx="{u:.2f}" cy="{z:.2f}" r="{rr:.2f}" fill="{col}" stroke="{INK}" stroke-width="0.1"/>')
+    return out
+
+
 # ---------------- rzut ----------------
 OX, OY = 82.0, 240.0  # punkt (x=0, y=0) na kartce
 
@@ -66,7 +92,7 @@ def set_origin(f):
     OY = 240.0 if f == 0 else 180.0
 
 
-def plan(level):
+def plan(level, kan=False):
     f, cut = level["f"], level["cut"]
     set_origin(f)
     walls, glass, stairs, doors = [], [], [], []
@@ -174,6 +200,11 @@ def plan(level):
         x0, y0, x1, y1 = r["r"]
         cx, cy = P(*(r.get("lp") or ((x0 + x1) / 2, (y0 + y1) / 2)))
         small = (x1 - x0) < 1.3
+        if kan:
+            cx, cy = P(x0 + 0.12, y1 - 0.25)
+            body.append(t(cx, cy + 1.0, r["name"], 2.0, "bold", "start", fill=INT,
+                          rot=-90 if (y1 - y0) > 1.2 and (x1 - x0) < 1.0 else None))
+            continue
         if small:
             body.append(t(cx, cy - 0.6, r["name"], 1.9, "bold", rot=-90 if (y1 - y0) > 1.2 and (x1 - x0) < 1.0 else None))
             if r["area"] and not ((y1 - y0) > 1.2 and (x1 - x0) < 1.0):
@@ -210,14 +241,65 @@ def plan(level):
            1: "Wymiary w cm z planu aktualnego (mur surowy). Wysokość podłoga–sufit 269 cm. Schody schematycznie.",
            2: "Wymiary w cm z planu aktualnego (mur surowy), w poziomie podłogi; skosy od ścianki kolankowej 60 cm (zał.)."}[f]
     head = {0: "Parter – rzut", 1: "Piętro 1 – rzut", 2: "Poddasze – rzut"}[f]
+    if kan:
+        body += kan_overlay()
+        head = "Parter – kanalizacja pod posadzką"
+        sub = "Trasy z planu z opisami właściciela i zdjęć z budowy (±15 cm). Rury za murami ucięte – szambo, studzienka, rynny: następny etap."
     defs = ('<defs><marker id="arr" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">'
             f'<path d="M0,0 L6,3 L0,6 z" fill="{INK}"/></marker></defs>')
     return svg_page(210, 297, defs + "".join(body) + title_block(210, 297, head, sub))
 
 
+def kan_overlay():
+    U = D["under"]
+    out = []
+    lab = {"K4": (0.25, -0.35), "K5": (0.25, 0.45), "S1": (0.25, 0), "D1": (0.25, 0), "S2": (0.2, -0.45)}
+    for e in E:
+        if e["t"] != "pipe":
+            continue
+        col = PIPE_COL[e["k"]]
+        pts = [q for i, q in enumerate(e["p"]) if i == 0 or (abs(q[0] - e["p"][i - 1][0]) > 1e-6 or abs(q[1] - e["p"][i - 1][1]) > 1e-6)]
+        d = " ".join("%.2f,%.2f" % P(q[0], q[1]) for q in pts)
+        out.append(f'<polyline points="{d}" fill="none" stroke="{col}" stroke-width="1.1" stroke-linejoin="round" opacity="0.92"/>')
+        a, b = e["p"][0], e["p"][1]
+        if abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) < 1e-6:  # pion / wyjście w górę
+            cx, cy = P(a[0], a[1])
+            out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="1.0" fill="#fff" stroke="{col}" stroke-width="0.5"/>')
+        dx, dy = lab.get(e["code"], (0.2, -0.3))
+        cx, cy = P(e["p"][0][0] + dx, e["p"][0][1] + dy)
+        if e["code"] in ("S1", "D1"):
+            cx, cy = P(e["p"][-2][0], e["p"][-2][1] + 0.6)
+            cx += 1.6 if e["code"] == "D1" else -1.6
+        out.append(t(cx, cy + 0.7, e["code"], 2.0, "bold", "start" if e["code"] not in ("S1",) else "end", fill=col))
+    # legenda i tabela (lewa kolumna)
+    x0, y0 = 10, 26
+    out.append(t(x0, y0, "Kanalizacja (wszystkie rury Ø 110)", 3.0, "bold", "start"))
+    items = [("p_grey", "szara woda → studzienka / ulica"), ("p_wc", "WC → szambo (osobno)"), ("p_rain", "deszczówka → ulica"), ("p_pass", "przepust na ogródek (pusty)")]
+    for i, (k, s_) in enumerate(items):
+        y = y0 + 6 + i * 4.6
+        out.append(f'<line x1="{x0}" y1="{y-0.8}" x2="{x0+6}" y2="{y-0.8}" stroke="{PIPE_COL[k]}" stroke-width="1.1"/>')
+        out.append(t(x0 + 8, y, s_, 2.1, anchor="start"))
+    y = y0 + 6 + 4 * 4.6 + 2
+    out.append(f'<circle cx="{x0+3}" cy="{y-0.8}" r="1.0" fill="#fff" stroke="{INK}" stroke-width="0.5"/>')
+    out.append(t(x0 + 8, y, "wyjście w górę / pion", 2.1, anchor="start"))
+    y += 8
+    out.append(t(x0, y, "Głębokość osi rur (±0,00 = gotowa podłoga)", 2.3, "bold", "start"))
+    rows = [("dom główny, dolna warstwa", "S1, D1", U["deep"]), ("dom główny, górna warstwa", "K4, K5", U["up"]),
+            ("przybudówka, szara", "S2, K1, K3, Ł1, K6", U["anx"]), ("przybudówka, WC", "K2", U["wc"])]
+    for i, (a_, b_, z) in enumerate(rows):
+        yy = y + 5 + i * 7.2
+        out.append(t(x0, yy, a_, 2.0, anchor="start"))
+        out.append(t(x0, yy + 3.0, f"{b_}: {z:+.2f} m".replace(".", ",").replace("-", "−"), 2.0, anchor="start", fill=INT))
+    yy = y + 5 + 4 * 7.2 + 1
+    for line in ["Warstwy: chape 7 (zał.) + PUR 11", f"+ chudziak 11 cm; spód chudziaka {U['ch_bot']:.2f} m".replace(".", ",").replace("-", "−"),
+                 "Spadki pominięte (rury poziomo).", "Wszystkie rury w rzeczywistości", "pomarańczowe – kolory tylko", "dla czytelności."]:
+        out.append(t(x0, yy, line, 1.9, anchor="start", fill=INT)); yy += 3.3
+    return out
+
+
 # ---------------- przekrój ----------------
 SX = 2.10  # płaszczyzna przekroju (x)
-SOX, SOZ = 42.0, 168.0
+SOX, SOZ = 42.0, 160.0
 
 
 def Q(y, z):
@@ -269,13 +351,14 @@ def section():
     body.insert(0, f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}" stroke="#bdb6aa" stroke-width="0.2" stroke-dasharray="1 1"/>')
     for (k, y0, z0, y1, z1) in cutb:
         a, b = Q(y0, z1); c, d = Q(y1, z0)
-        fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
+        fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a", "chud": "#9a9a94", "pur": "#e3cf7a",
                 "glass": "#bfe0ee", "stair": "#d9c3a3", "lintel": BRICK, "sill": "#bdb6a6", "fr21": "#89ac76", "fr09": "#31372b", "door": "#31372b"}.get(k, INT)
         body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"'
                     + (f' stroke="{INT}" stroke-width="0.1"' if k == "stair" else "") + "/>")
     # teren
     a, b = Q(D["bounds"]["y"][0] - 1.5, -0.15); c, _ = Q(D["bounds"]["y"][1] + 1.5, 0)
     body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{b:.2f}" stroke="{INK}" stroke-width="0.5"/>')
+    body += pipe_cut(0, SX, Q)
     # rzędne
     marks = [(0, "±0,00 podłoga parteru"), (2.70, "+2,70 sufit parteru"), (3.00, "+3,00 podłoga piętra (zał.)"),
              (5.69, "+5,69 sufit piętra"), (6.00, "+6,00 podłoga poddasza (zał.)"),
@@ -300,7 +383,9 @@ def section():
         a, b = Q(y, z0); _, d = Q(y, z1)
         body.append(dim_v(a, b, d, s))
     a, _ = Q(D["bounds"]["y"][0], 0); c, _ = Q(D["bounds"]["y"][1], 0)
-    body.append(dim_h(a, c, SOZ + 8, f"ok. {INFO['len']*100:.0f} cm długości budynku (zał.)"))
+    body.append(dim_h(a, c, SOZ + 12, f"ok. {INFO['len']*100:.0f} cm długości budynku (zał.)"))
+    xk, _ = Q(13.0, 0)
+    body.append(t(xk, SOZ + 17, "pod posadzką: chape 7 (zał.) · PUR 11 · chudziak 11; rura zbiorcza S2 i podejście kuchni K1 (−0,47), WC K2 (−0,59), przepust K6", 1.9, fill=INT))
     sub = f"Przekrój podłużny przez dom i przybudówkę (x = {SX*100:.0f} cm od lewego muru). Wysokości 270 i 269 – pomiar; reszta: założenia (zał.)."
     return svg_page(297, 210, "".join(body) + title_block(297, 210, "Przekrój podłużny A–A", sub))
 
@@ -308,7 +393,7 @@ def section():
 def cross(Y=2.0):
     """Przekrój poprzeczny B–B przez dom główny (1:50)."""
     SC = 20.0
-    ox, oz = 105.0 - 2.34 * SC, 250.0
+    ox, oz = 105.0 - 2.34 * SC, 236.0
 
     def R(x, z):
         return ox + x * SC, oz - z * SC
@@ -317,7 +402,7 @@ def cross(Y=2.0):
         if e["t"] == "box":
             x0, y0, z0, x1, y1, z1 = e["b"]
             if y0 <= Y <= y1 and x1 < 4.9 and x0 > -0.2:
-                fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a",
+                fill = {"ext": INK, "int": INT, "chim": BRICK, "rail": "#8a857c", "slab": "#a8957a", "floor": "#a8957a", "chud": "#9a9a94", "pur": "#e3cf7a",
                         "glass": "#bfe0ee", "stair": "#d9c3a3", "lintel": BRICK, "sill": "#bdb6a6", "fr21": "#89ac76", "fr09": "#31372b", "door": "#31372b"}.get(e["k"], INT)
                 a, b = R(x0, z1); c, d = R(x1, z0)
                 body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{fill}"/>')
@@ -338,6 +423,7 @@ def cross(Y=2.0):
                 body.append('<polygon points="' + " ".join("%.2f,%.2f" % q for q in pts) + '" fill="#3e434b"/>')
     a, b = R(-1.0, -0.15); c, _ = R(5.7, 0)
     body.append(f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{b:.2f}" stroke="{INK}" stroke-width="0.5"/>')
+    body += pipe_cut(1, Y, R)
     for r in ROOMS:
         x0, y0, x1, y1 = r["r"]
         if y0 <= Y <= y1:
@@ -354,8 +440,12 @@ def cross(Y=2.0):
     a, b = R(3.7, 3.0); _, d = R(0, 5.69); body.append(dim_v(a, b, d, "269"))
     a, b = R(0.4, 6.0); _, d = R(0, 6.6); body.append(dim_v(a, b, d, "60"))
     a, _ = R(-0.16, 0); c, _ = R(4.84, 0); _, y = R(0, -0.15)
-    body.append(dim_h(a, c, y + 8, "500 (zał.)"))
-    body.append(dim_h(R(0, 0)[0], R(4.68, 0)[0], y + 14, "468"))
+    body.append(dim_h(a, c, y + 16, "500 (zał.)"))
+    body.append(dim_h(R(0, 0)[0], R(4.68, 0)[0], y + 22, "468"))
+    lx, lz = R(4.0, -0.74)
+    body.append(t(lx, lz + 0.8, "S1 szara · D1 deszczówka → ulica (oś −0,74)", 2.0, anchor="start", fill=INT))
+    lx, lz = R(-0.6, -0.45)
+    body.append(t(lx, lz, "chape 7 (zał.) · PUR 11 · chudziak 11", 2.0, anchor="start", fill=INT))
     kx, kz = R(0.2, 8.3)
     body.append(t(kx, kz, "dach ok. 51° (zał.)", 2.4, anchor="end", fill=INT))
     sub = f"Przekrój poprzeczny przez salon, sypialnię i biuro 2 (y = {Y*100:.0f} cm od ściany frontowej). Wysokości 270 i 269 – pomiar."
@@ -466,6 +556,7 @@ if __name__ == "__main__":
     for lv in [l for l in LEVELS if l["f"] <= 2]:
         fn = f"plan_{lv['f']}.svg"
         open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
+    open("plan_0_kanalizacja.svg", "w", encoding="utf-8").write(plan(LEVELS[0], kan=True)); files.append("plan_0_kanalizacja.svg")
     open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
     open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")
     open("ogrod.svg", "w", encoding="utf-8").write(garden_sheet()); files.append("ogrod.svg")

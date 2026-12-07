@@ -53,7 +53,7 @@ footer{color:var(--mute);font-size:14px}
 <body>
 <header class="band"><div class="wrap">
 <h1>Dom z 1932 r. – model 3D i rzuty</h1>
-<p class="lead">Pierwsza wersja z planu aktualnego, pomiarów wysokości i planu archiwalnego. Wszystko, czego jeszcze nie zmierzyłeś, jest założeniem i jest wypisane na dole strony.</p>
+<p class="lead">Wersja 6: model z planu aktualnego, pomiarów wysokości i planu archiwalnego, z kanalizacją pod posadzką parteru (przełącznik „Kanalizacja”). Wszystko, czego jeszcze nie zmierzyłeś, jest założeniem i jest wypisane na dole strony.</p>
 </div></header>
 
 <section class="viewer" id="viewer" aria-label="Model 3D domu">
@@ -61,10 +61,11 @@ footer{color:var(--mute);font-size:14px}
 <div class="seg" role="group" aria-label="Kondygnacja" id="levels">
 <button data-v="all" aria-pressed="true">Cały dom</button><button data-v="0">Parter</button><button data-v="1">Piętro 1</button><button data-v="2">Poddasze</button>
 </div>
-<div class="seg"><label class="tg"><input type="checkbox" id="roof" checked> Dach</label><label class="tg"><input type="checkbox" id="labels" checked> Opisy</label><label class="tg"><input type="checkbox" id="garden" checked> Ogród</label><button id="top" class="tg">Z góry</button><button id="reset" class="tg">Od ulicy</button><button id="fromgarden" class="tg">Od ogrodu</button></div>
+<div class="seg"><label class="tg"><input type="checkbox" id="roof" checked> Dach</label><label class="tg"><input type="checkbox" id="labels" checked> Opisy</label><label class="tg"><input type="checkbox" id="garden" checked> Ogród</label><label class="tg"><input type="checkbox" id="kan"> Kanalizacja</label><button id="top" class="tg">Z góry</button><button id="reset" class="tg">Od ulicy</button><button id="fromgarden" class="tg">Od ogrodu</button></div>
 </div>
 <div class="hint" id="hint">Przeciągnij, aby obrócić · kółko lub dwa palce: przybliż</div>
 <div class="legend"><span><i style="background:#a0563d"></i>mury</span><span><i style="background:#ece6db;border:1px solid #bbb"></i>ścianki</span><span><i style="background:#3d434c"></i>dach</span><span><i style="background:#a9d3e6"></i>okna</span><span><i style="background:#b98c5e"></i>schody</span><span><i style="background:#89ac76"></i>ramy RAL 6021</span><span><i style="background:#31372b"></i>RAL 6009</span></div>
+<div class="legend" id="kanleg" hidden><span><i style="background:#e07a2e"></i>szara woda</span><span><i style="background:#b2402a"></i>WC → szambo</span><span><i style="background:#3d86c6"></i>deszczówka</span><span><i style="background:#4f9a3a"></i>przepust</span><span><i style="background:#9a9a94"></i>chudziak 11</span><span><i style="background:#e3cf7a"></i>PUR 11</span><span>rury w rzeczywistości pomarańczowe</span></div>
 </section>
 
 <section class="band"><div class="wrap">
@@ -82,6 +83,11 @@ footer{color:var(--mute);font-size:14px}
 <table class="stack"><thead><tr><th>Poz.</th><th>Gdzie</th><th>Rama mm</th><th>Otwór mm</th></tr></thead><tbody id="wins"></tbody></table></div>
 <div><h2>Ogród</h2><p class="lead" style="margin:-6px 0 12px">Projekt ogrodu z lutego 2025, przeniesiony z rzutu 1:50 (ok. ±20 cm). Długość ogrodu za oranżerią: <b id="glen"></b>.</p>
 <table class="stack"><thead><tr><th>Element</th><th>Opis</th></tr></thead><tbody id="gitems"></tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Kanalizacja pod posadzką</h2><p class="lead" style="margin:-6px 0 12px">Włącz „Kanalizacja” nad modelem: ściany robią się przezroczyste, widać chudziak, piankę PUR i rury Ø 110. Trasy z planu z opisami i zdjęć z budowy (±15 cm). Za murami rury są ucięte – szambo, studzienka i rynny dojdą w następnym etapie.</p>
+<table class="stack"><thead><tr><th>Kod</th><th>Opis</th><th>Układ</th></tr></thead><tbody id="pipes"></tbody></table>
 </div></section>
 
 <section class="band"><div class="wrap cols">
@@ -113,6 +119,7 @@ document.getElementById("facts").innerHTML = [
 document.getElementById("meas").innerHTML = D.measured.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
 document.getElementById("assum").innerHTML = D.assumptions.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
 document.getElementById("wins").innerHTML = D.windows.map(w => `<tr><td>${esc(w.poz)}</td><td>${esc(String(w.name).replace(" ❓", " (?)"))}</td><td>${esc(w.w + " × " + w.h)}</td><td>${esc(w.open[0] + " × " + w.open[1])}</td></tr>`).join("");
+document.getElementById("pipes").innerHTML = D.pipes.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
 document.getElementById("gitems").innerHTML = D.garden.items.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
 document.getElementById("glen").textContent = "ok. " + fmt(D.garden.len) + " m";
 for (const c of document.querySelectorAll(".stack td")) { let i = 0, p = c; while (p = p.previousElementSibling) i++; c.dataset.l = c.closest("table").rows[0].cells[i].textContent; }
@@ -151,13 +158,15 @@ sun.target.position.set(2.3, 0, -15); scene.add(sun, sun.target);
 
 const clip = new T.Plane(new T.Vector3(0, -1, 0), 100);
 const COL = { ext: 0xa0563d, int: 0xece6db, chim: 0x8e432c, floor: 0xcdbb9c, slab: 0xd8c7a8, glass: 0xa9d3e6, stair: 0xb98c5e, rail: 0x7d776d, roof: 0x3d434c, roof2: 0x5d6269,
-  fr21: 0x89ac76, fr09: 0x31372b, door: 0x31372b, pave: 0x9aa1a7, bed: 0x5f7d45, deck: 0xa47b52, wood: 0x8a5d3b, fence: 0x7d5c3e, alu: 0xc4c8cc, water: 0x5fa8d3, green: 0x4f7d3a, trunk: 0x6b4f3a, lintel: 0x8a4630, sill: 0xcfc9bb, steel: 0x3a3d40, velux: 0x3f4448 };
+  fr21: 0x89ac76, fr09: 0x31372b, door: 0x31372b, pave: 0x9aa1a7, bed: 0x5f7d45, deck: 0xa47b52, wood: 0x8a5d3b, fence: 0x7d5c3e, alu: 0xc4c8cc, water: 0x5fa8d3, green: 0x4f7d3a, trunk: 0x6b4f3a, lintel: 0x8a4630, sill: 0xcfc9bb, steel: 0x3a3d40, velux: 0x3f4448,
+  chud: 0x9a9a94, pur: 0xe3cf7a, p_grey: 0xe07a2e, p_wc: 0xb2402a, p_rain: 0x3d86c6, p_pass: 0x4f9a3a };
+const PIPEK = ["p_grey", "p_wc", "p_rain", "p_pass"];
 const MAT = {};
 for (const k in COL) MAT[k] = new T.MeshStandardMaterial({ color: COL[k], roughness: k === "glass" ? 0.1 : 0.85, metalness: 0,
-  transparent: k === "glass", opacity: k === "glass" ? 0.38 : 1, side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });
+  transparent: ["glass", "chud", "pur"].includes(k), opacity: k === "glass" ? 0.38 : k === "chud" || k === "pur" ? 0.22 : 1, depthWrite: !["chud", "pur"].includes(k), side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });
 const EDGE = new T.LineBasicMaterial({ color: 0x1d1d1b, transparent: true, opacity: 0.28, clippingPlanes: [clip] });
 
-const groups = [0, 1, 2, 3, 4].map(() => new T.Group());
+const groups = [0, 1, 2, 3, 4, 5].map(() => new T.Group());
 groups.forEach(g => scene.add(g));
 
 function add(geo, k, f) {
@@ -216,6 +225,17 @@ for (const e of D.elements) {
     const l = new T.Mesh(new T.SphereGeometry(isK ? 0.05 : 0.07, 10, 8), new T.MeshBasicMaterial({ color: isK ? 0x2a6fb0 : 0xffd27a, clippingPlanes: [clip] }));
     l.position.copy(V(e.x, e.y, e.z)); groups[4].add(l);
     if (e.kind === "lampa") { const p = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, e.z, 6), MAT.fr09); p.position.copy(V(e.x, e.y, e.z / 2)); groups[4].add(p); }
+  } else if (e.t === "pipe") {
+    const P = e.p.map(q => V(q[0], q[1], q[2]));
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], len = a.distanceTo(b);
+      if (len < 1e-4) continue;
+      const c = new T.Mesh(new T.CylinderGeometry(e.r, e.r, len, 14), MAT[e.k]);
+      c.position.copy(a.clone().add(b).multiplyScalar(0.5));
+      c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      groups[5].add(c);
+    }
+    for (const q of P) { const j = new T.Mesh(new T.SphereGeometry(e.r * 1.12, 12, 8), MAT[e.k]); j.position.copy(q); groups[5].add(j); }
   } else if (e.t === "slab") {
     const P = e.p, th = e.th;
     add(prismGeo(P.map(p => [p[0], p[1]]), (u, v, w) => {
@@ -268,12 +288,27 @@ function topView() {
   const t = V(2.3, lv ? 4 : 10.5, D.levels[lv].z);
   controls.target.copy(t); camera.position.copy(t.clone().add(new T.Vector3(0.01, lv ? 17 : 36, 0.5))); controls.update();
 }
+let xr = false;
+function xray(on) {
+  if (on === xr) return; xr = on;
+  for (const k in MAT) {
+    if (PIPEK.includes(k)) continue;
+    const m = MAT[k], base = k === "glass" ? 0.38 : (k === "chud" || k === "pur") ? 0.22 : 1;
+    const o = on && k !== "chud" && k !== "pur" ? Math.min(base, 0.09) : base;
+    m.transparent = o < 1; m.opacity = o; m.depthWrite = o >= 1; m.needsUpdate = true;
+  }
+  EDGE.opacity = on ? 0.1 : 0.28;
+}
 function apply() {
   const roofOn = document.getElementById("roof").checked, lab = document.getElementById("labels").checked;
-  const gOn = document.getElementById("garden").checked;
+  const gOn = document.getElementById("garden").checked, kOn = document.getElementById("kan").checked;
+  xray(kOn);
   const lv = view === "all" ? 3 : +view;
   groups.forEach((g, i) => g.visible = i <= lv && !(i === 3 && !roofOn));
   groups[4].visible = gOn; glab.visible = lab && view === "all";
+  groups[5].visible = kOn; ground.visible = grid.visible = !kOn;
+  if (kOn) { groups.forEach((g, i) => g.visible = i === 0 || i === 5); glab.visible = false; labels.forEach((g, i) => g.visible = lab && i === 0); clip.constant = 100; }
+  document.getElementById("kanleg").hidden = !kOn;
   if (view !== "all") groups[3].visible = false;
   clip.constant = view === "all" ? 100 : D.levels[lv].z + (lv === 2 ? 2.4 : 2.05);
   labels.forEach((g, i) => g.visible = lab && (view === "all" ? !roofOn && i === 0 : i === lv));
@@ -301,6 +336,10 @@ addEventListener("hashchange", fromHash);
 document.getElementById("roof").addEventListener("change", apply);
 document.getElementById("labels").addEventListener("change", apply);
 document.getElementById("garden").addEventListener("change", apply);
+document.getElementById("kan").addEventListener("change", () => {
+  if (document.getElementById("kan").checked) { controls.target.copy(V(2.4, 10, -0.4)); camera.position.copy(V(15, -5, 11)); controls.update(); }
+  apply();
+});
 document.getElementById("fromgarden").addEventListener("click", () => {
   controls.target.copy(V(2.3, 21, 1.2)); camera.position.copy(V(15, 42, 13)); controls.update(); render();
 });
@@ -319,6 +358,7 @@ renderer.domElement.addEventListener("pointerdown", () => { document.getElementB
 { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 home(); fromHash();
 if (/[?&]top/.test(location.search)) topView();
+if (/[?&]kan/.test(location.search)) { document.getElementById("kan").checked = true; controls.target.copy(V(2.4, 10, -0.4)); camera.position.copy(V(15, -5, 11)); controls.update(); apply(); }
 controls.update(); renderer.render(scene, camera);
 window.__ready = true;
 }

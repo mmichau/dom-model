@@ -201,6 +201,8 @@ def contained(b, k):
 
 for e in D["elements"]:
     t = e["t"]
+    if e.get("f") == 5:  # warstwy i rury pod posadzką – niewidoczne w renderze
+        continue
     if t == "box" and e["k"] in ("ext", "int") and contained(e["b"], e["k"]):
         continue
     if t == "box":
