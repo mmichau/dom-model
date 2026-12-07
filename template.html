@@ -53,7 +53,7 @@ footer{color:var(--mute);font-size:14px}
 <body>
 <header class="band"><div class="wrap">
 <h1>Dom z 1932 r. – model 3D i rzuty</h1>
-<p class="lead">Wersja 6: model z planu aktualnego, pomiarów wysokości i planu archiwalnego, z kanalizacją pod posadzką parteru (przełącznik „Kanalizacja”). Wszystko, czego jeszcze nie zmierzyłeś, jest założeniem i jest wypisane na dole strony.</p>
+<p class="lead">Wersja 7: model z planu aktualnego, pomiarów wysokości i planu archiwalnego, z kanalizacją pod posadzką parteru oraz w przejściu przy przybudówce: szambo, zbiornik deszczówki, studzienki R1–R3 i rynny (przełącznik „Kanalizacja”). Wszystko, czego jeszcze nie zmierzyłeś, jest założeniem i jest wypisane na dole strony.</p>
 </div></header>
 
 <section class="viewer" id="viewer" aria-label="Model 3D domu">
@@ -65,7 +65,7 @@ footer{color:var(--mute);font-size:14px}
 </div>
 <div class="hint" id="hint">Przeciągnij, aby obrócić · kółko lub dwa palce: przybliż</div>
 <div class="legend"><span><i style="background:#a0563d"></i>mury</span><span><i style="background:#ece6db;border:1px solid #bbb"></i>ścianki</span><span><i style="background:#3d434c"></i>dach</span><span><i style="background:#a9d3e6"></i>okna</span><span><i style="background:#b98c5e"></i>schody</span><span><i style="background:#89ac76"></i>ramy RAL 6021</span><span><i style="background:#31372b"></i>RAL 6009</span></div>
-<div class="legend" id="kanleg" hidden><span><i style="background:#e07a2e"></i>szara woda</span><span><i style="background:#b2402a"></i>WC → szambo</span><span><i style="background:#3d86c6"></i>deszczówka</span><span><i style="background:#4f9a3a"></i>przepust</span><span><i style="background:#9a9a94"></i>chudziak 11</span><span><i style="background:#e3cf7a"></i>PUR 11</span><span>rury w rzeczywistości pomarańczowe</span></div>
+<div class="legend" id="kanleg" hidden><span><i style="background:#e07a2e"></i>szara woda</span><span><i style="background:#b2402a"></i>WC → szambo</span><span><i style="background:#3d86c6"></i>deszczówka</span><span><i style="background:#4f9a3a"></i>przepust</span><span><i style="background:#8b5a2b"></i>odpływ szamba</span><span><i style="background:#9a9a94"></i>chudziak 11</span><span><i style="background:#e3cf7a"></i>PUR 11</span><span>rury w rzeczywistości pomarańczowe</span></div>
 </section>
 
 <section class="band"><div class="wrap">
@@ -86,7 +86,8 @@ footer{color:var(--mute);font-size:14px}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
-<h2>Kanalizacja pod posadzką</h2><p class="lead" style="margin:-6px 0 12px">Włącz „Kanalizacja” nad modelem: ściany robią się przezroczyste, widać chudziak, piankę PUR i rury Ø 110. Trasy z planu z opisami i zdjęć z budowy (±15 cm). Za murami rury są ucięte – szambo, studzienka i rynny dojdą w następnym etapie.</p>
+<h2>Kanalizacja pod posadzką i w przejściu</h2><p class="lead" style="margin:-6px 0 12px">Włącz „Kanalizacja” nad modelem: ściany robią się przezroczyste, widać chudziak, piankę PUR i rury Ø 110. Trasy w domu z planu z opisami i zdjęć z budowy (±15 cm); w przejściu wg szkicu v6 z poprawkami właściciela (±20 cm). Zbiorniki są półprzezroczyste, żeby było widać wloty.</p>
+<table class="stack" style="margin-bottom:14px"><thead><tr><th>Kod</th><th>Zbiornik / studzienka</th></tr></thead><tbody id="tanks"></tbody></table>
 <table class="stack"><thead><tr><th>Kod</th><th>Opis</th><th>Układ</th></tr></thead><tbody id="pipes"></tbody></table>
 </div></section>
 
@@ -119,6 +120,7 @@ document.getElementById("facts").innerHTML = [
 document.getElementById("meas").innerHTML = D.measured.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
 document.getElementById("assum").innerHTML = D.assumptions.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
 document.getElementById("wins").innerHTML = D.windows.map(w => `<tr><td>${esc(w.poz)}</td><td>${esc(String(w.name).replace(" ❓", " (?)"))}</td><td>${esc(w.w + " × " + w.h)}</td><td>${esc(w.open[0] + " × " + w.open[1])}</td></tr>`).join("");
+document.getElementById("tanks").innerHTML = (D.tanks || []).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
 document.getElementById("pipes").innerHTML = D.pipes.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
 document.getElementById("gitems").innerHTML = D.garden.items.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
 document.getElementById("glen").textContent = "ok. " + fmt(D.garden.len) + " m";
@@ -159,11 +161,13 @@ sun.target.position.set(2.3, 0, -15); scene.add(sun, sun.target);
 const clip = new T.Plane(new T.Vector3(0, -1, 0), 100);
 const COL = { ext: 0xa0563d, int: 0xece6db, chim: 0x8e432c, floor: 0xcdbb9c, slab: 0xd8c7a8, glass: 0xa9d3e6, stair: 0xb98c5e, rail: 0x7d776d, roof: 0x3d434c, roof2: 0x5d6269,
   fr21: 0x89ac76, fr09: 0x31372b, door: 0x31372b, pave: 0x9aa1a7, bed: 0x5f7d45, deck: 0xa47b52, wood: 0x8a5d3b, fence: 0x7d5c3e, alu: 0xc4c8cc, water: 0x5fa8d3, green: 0x4f7d3a, trunk: 0x6b4f3a, lintel: 0x8a4630, sill: 0xcfc9bb, steel: 0x3a3d40, velux: 0x3f4448,
-  chud: 0x9a9a94, pur: 0xe3cf7a, p_grey: 0xe07a2e, p_wc: 0xb2402a, p_rain: 0x3d86c6, p_pass: 0x4f9a3a };
-const PIPEK = ["p_grey", "p_wc", "p_rain", "p_pass"];
+  chud: 0x9a9a94, pur: 0xe3cf7a, p_grey: 0xe07a2e, p_wc: 0xb2402a, p_rain: 0x3d86c6, p_pass: 0x4f9a3a, p_out: 0x8b5a2b,
+  grunt: 0x8f7a5a, tank_d: 0x3d86c6, tank_s: 0xb2402a, lid: 0x55585c };
+const PIPEK = ["p_grey", "p_wc", "p_rain", "p_pass", "p_out", "tank_d", "tank_s", "lid"];
+const SEMI = { chud: 0.22, pur: 0.22, grunt: 0.16, tank_d: 0.3, tank_s: 0.3 };
 const MAT = {};
 for (const k in COL) MAT[k] = new T.MeshStandardMaterial({ color: COL[k], roughness: k === "glass" ? 0.1 : 0.85, metalness: 0,
-  transparent: ["glass", "chud", "pur"].includes(k), opacity: k === "glass" ? 0.38 : k === "chud" || k === "pur" ? 0.22 : 1, depthWrite: !["chud", "pur"].includes(k), side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });
+  transparent: k === "glass" || k in SEMI, opacity: k === "glass" ? 0.38 : SEMI[k] || 1, depthWrite: !(k in SEMI), side: T.DoubleSide, clippingPlanes: [clip], flatShading: true });
 const EDGE = new T.LineBasicMaterial({ color: 0x1d1d1b, transparent: true, opacity: 0.28, clippingPlanes: [clip] });
 
 const groups = [0, 1, 2, 3, 4, 5].map(() => new T.Group());
@@ -236,6 +240,11 @@ for (const e of D.elements) {
       groups[5].add(c);
     }
     for (const q of P) { const j = new T.Mesh(new T.SphereGeometry(e.r * 1.12, 12, 8), MAT[e.k]); j.position.copy(q); groups[5].add(j); }
+  } else if (e.t === "well") {
+    const h = e.z[1] - e.z[0];
+    const g = new T.CylinderGeometry(e.r, e.r, h, e.r > 0.5 ? 40 : 18, 1, false);
+    const c = new T.Mesh(g, MAT[e.k]); c.position.copy(V(e.x, e.y, (e.z[0] + e.z[1]) / 2)); c.renderOrder = 2; groups[5].add(c);
+    if (e.r > 0.5) { const l = new T.LineSegments(new T.EdgesGeometry(g, 30), new T.LineBasicMaterial({ color: COL[e.k] })); l.position.copy(c.position); groups[5].add(l); }
   } else if (e.t === "slab") {
     const P = e.p, th = e.th;
     add(prismGeo(P.map(p => [p[0], p[1]]), (u, v, w) => {
@@ -293,8 +302,8 @@ function xray(on) {
   if (on === xr) return; xr = on;
   for (const k in MAT) {
     if (PIPEK.includes(k)) continue;
-    const m = MAT[k], base = k === "glass" ? 0.38 : (k === "chud" || k === "pur") ? 0.22 : 1;
-    const o = on && k !== "chud" && k !== "pur" ? Math.min(base, 0.09) : base;
+    const m = MAT[k], base = k === "glass" ? 0.38 : SEMI[k] || 1;
+    const o = on && !(k in SEMI) ? Math.min(base, 0.09) : base;
     m.transparent = o < 1; m.opacity = o; m.depthWrite = o >= 1; m.needsUpdate = true;
   }
   EDGE.opacity = on ? 0.1 : 0.28;

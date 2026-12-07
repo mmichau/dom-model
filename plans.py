@@ -53,7 +53,9 @@ def scale_bar(x, y, mm=10, label="skala 1:100 (A4)"):
     return "".join(out)
 
 
-PIPE_COL = {"p_grey": "#e07a2e", "p_wc": "#b2402a", "p_rain": "#3d86c6", "p_pass": "#4f9a3a"}
+PIPE_COL = {"p_grey": "#e07a2e", "p_wc": "#b2402a", "p_rain": "#3d86c6", "p_pass": "#4f9a3a", "p_out": "#8b5a2b",
+            "tank_d": "#3d86c6", "tank_s": "#b2402a", "lid": "#55585c"}
+OUTDOOR = {"Z1", "Z2", "Z3", "Z4", "RY1", "RY2"}
 
 
 def pipe_cut(axis, at, proj):
@@ -243,8 +245,8 @@ def plan(level, kan=False):
     head = {0: "Parter – rzut", 1: "Piętro 1 – rzut", 2: "Poddasze – rzut"}[f]
     if kan:
         body += kan_overlay()
-        head = "Parter – kanalizacja pod posadzką"
-        sub = "Trasy z planu z opisami właściciela i zdjęć z budowy (±15 cm). Rury za murami ucięte – szambo, studzienka, rynny: następny etap."
+        head = "Parter – kanalizacja pod posadzką i w przejściu"
+        sub = "W domu: plan z opisami i zdjęcia z budowy (±15 cm). W przejściu: szkic v6 z poprawkami właściciela (±20 cm), szczegóły na arkuszu przejścia 1:50."
     defs = ('<defs><marker id="arr" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">'
             f'<path d="M0,0 L6,3 L0,6 z" fill="{INK}"/></marker></defs>')
     return svg_page(210, 297, defs + "".join(body) + title_block(210, 297, head, sub))
@@ -254,6 +256,16 @@ def kan_overlay():
     U = D["under"]
     out = []
     lab = {"K4": (0.25, -0.35), "K5": (0.25, 0.45), "S1": (0.25, 0), "D1": (0.25, 0), "S2": (0.2, -0.45)}
+    for e in E:
+        if e["t"] == "well" and e["k"] != "lid":
+            cx, cy = P(e["x"], e["y"])
+            col = PIPE_COL[e["k"]]
+            big = e["r"] > 0.5
+            out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{e["r"]*S:.2f}" fill="{col}" fill-opacity="{0.13 if big else 1}" stroke="{col if big else INK}" stroke-width="{0.35 if big else 0.25}"' + (' stroke-dasharray="1.2 0.8"' if big else '') + '/>')
+            if big:
+                out.append(t(cx + 1.2, cy + 0.8, {"ZD": "deszczówka", "ZS": "szambo"}[e["code"]], 2.0, "bold", fill=col))
+            else:
+                out.append(t(cx - 2.0, cy + 0.7, e["code"], 1.8, "bold", "end", fill=col))
     for e in E:
         if e["t"] != "pipe":
             continue
@@ -265,6 +277,8 @@ def kan_overlay():
         if abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) < 1e-6:  # pion / wyjście w górę
             cx, cy = P(a[0], a[1])
             out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="1.0" fill="#fff" stroke="{col}" stroke-width="0.5"/>')
+        if e["code"] in OUTDOOR:
+            continue
         dx, dy = lab.get(e["code"], (0.2, -0.3))
         cx, cy = P(e["p"][0][0] + dx, e["p"][0][1] + dy)
         if e["code"] in ("S1", "D1"):
@@ -274,12 +288,12 @@ def kan_overlay():
     # legenda i tabela (lewa kolumna)
     x0, y0 = 10, 26
     out.append(t(x0, y0, "Kanalizacja (wszystkie rury Ø 110)", 3.0, "bold", "start"))
-    items = [("p_grey", "szara woda → studzienka / ulica"), ("p_wc", "WC → szambo (osobno)"), ("p_rain", "deszczówka → ulica"), ("p_pass", "przepust na ogródek (pusty)")]
+    items = [("p_grey", "szara woda → R1 → ulica"), ("p_wc", "WC → szambo (osobno)"), ("p_rain", "deszczówka, przelew górny → D1"), ("p_out", "odpływ szamba, przelew dolny → R3"), ("p_pass", "przepust na ogródek (pusty)")]
     for i, (k, s_) in enumerate(items):
         y = y0 + 6 + i * 4.6
         out.append(f'<line x1="{x0}" y1="{y-0.8}" x2="{x0+6}" y2="{y-0.8}" stroke="{PIPE_COL[k]}" stroke-width="1.1"/>')
         out.append(t(x0 + 8, y, s_, 2.1, anchor="start"))
-    y = y0 + 6 + 4 * 4.6 + 2
+    y = y0 + 6 + 5 * 4.6 + 2
     out.append(f'<circle cx="{x0+3}" cy="{y-0.8}" r="1.0" fill="#fff" stroke="{INK}" stroke-width="0.5"/>')
     out.append(t(x0 + 8, y, "wyjście w górę / pion", 2.1, anchor="start"))
     y += 8
@@ -292,7 +306,7 @@ def kan_overlay():
         out.append(t(x0, yy + 3.0, f"{b_}: {z:+.2f} m".replace(".", ",").replace("-", "−"), 2.0, anchor="start", fill=INT))
     yy = y + 5 + 4 * 7.2 + 1
     for line in ["Warstwy: chape 7 (zał.) + PUR 11", f"+ chudziak 11 cm; spód chudziaka {U['ch_bot']:.2f} m".replace(".", ",").replace("-", "−"),
-                 "Spadki pominięte (rury poziomo).", "Wszystkie rury w rzeczywistości", "pomarańczowe – kolory tylko", "dla czytelności."]:
+                 "W domu spadki pominięte (poziomo).", "Wszystkie rury w rzeczywistości", "pomarańczowe – kolory tylko", "dla czytelności."]:
         out.append(t(x0, yy, line, 1.9, anchor="start", fill=INT)); yy += 3.3
     return out
 
@@ -551,12 +565,176 @@ def garden_sheet():
     return svg_page(Wp, Hp, "".join(body) + title_block(Wp, Hp, "Działka i ogród – rzut 1:100 (A3)", sub, 10, "skala 1:100 (A3)"))
 
 
+# ---------------- przejście: rzut + profil 1:50 (A3) ----------------
+def clip_seg(a, b, lims):
+    """Przytnij odcinek 3D do półprzestrzeni p[axis] >= v."""
+    t0, t1 = 0.0, 1.0
+    for ax, v in lims:
+        da, db = a[ax] - v, b[ax] - v
+        if da < 0 and db < 0:
+            return None
+        if da < 0 or db < 0:
+            tc = da / (da - db)
+            if da < 0:
+                t0 = max(t0, tc)
+            else:
+                t1 = min(t1, tc)
+    if t1 - t0 < 1e-6:
+        return None
+    L = lambda u: [a[i] + u * (b[i] - a[i]) for i in range(3)]
+    return L(t0), L(t1)
+
+
+def passage_sheet():
+    U = D["under"]
+    W_, H_ = 420, 297
+    SC = 20.0
+    Y0, X_TOP = 7.55, 4.95
+    ZT = 0.9
+
+    def PX(y):
+        return 22 + (y - Y0) * SC
+
+    def PY(x):
+        return 38 + (X_TOP - x) * SC
+
+    def PZ(z):
+        return 128 + (ZT - z) * SC
+    AY1 = D["bounds"]["y"][1]
+    XF = 2.73 + 1.96
+    body = []
+    body.append(t(22, 30, "Rzut przejścia (z góry)", 3.2, "bold", "start"))
+    body.append(t(22, 120, "Profil – widok od muru sąsiada (rury i zbiorniki rzutowane na jedną płaszczyznę)", 3.2, "bold", "start"))
+    # --- rzut: teren, mury
+    a, b = PX(8.28), PY(XF); c, d = PX(AY1), PY(2.73)
+    body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#efe9dc"/>')
+    body.append(f'<line x1="{a:.2f}" y1="{b-0.6:.2f}" x2="{c:.2f}" y2="{b-0.6:.2f}" stroke="#8a7f6e" stroke-width="1.2"/>')
+    body.append(t(c - 2, b - 2.4, "mur sąsiada", 2.3, anchor="end", fill="#8a7f6e"))
+    for e in E:
+        if e["t"] == "box" and e["f"] == 0 and e["k"] in ("ext", "chim"):
+            x0, y0, z0, x1, y1, z1 = e["b"]
+            if x1 < 2.0 or y1 < Y0 or z0 > 1.0:
+                continue
+            x0, y0 = max(x0, 2.0), max(y0, Y0)
+            a, b = PX(y0), PY(min(x1, X_TOP)); c, d = PX(y1), PY(x0)
+            body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="#4a4a4a"/>')
+    body.append(t(PX(12.0), PY(2.25), "przybudówka (kuchnia, łazienka, pralnia, oranżeria)", 2.4, fill=INT))
+    body.append(t(PX(7.75), PY(3.2), "dom główny", 2.4, fill=INT, rot=-90))
+    # --- profil: teren, podłoga, mur tylny domu
+    zg, tt, tb = U["zg"], U["t_top"], U["t_bot"]
+    a = PX(Y0); c = PX(AY1 + 0.3)
+    body.append(f'<rect x="{PX(8.28):.2f}" y="{PZ(zg):.2f}" width="{c-PX(8.28):.2f}" height="{PZ(-2.55)-PZ(zg):.2f}" fill="#f3eee4"/>')
+    body.append(f'<line x1="{PX(8.28):.2f}" y1="{PZ(zg):.2f}" x2="{c:.2f}" y2="{PZ(zg):.2f}" stroke="#8a7f6e" stroke-width="0.5"/>')
+    body.append(f'<line x1="{a:.2f}" y1="{PZ(0):.2f}" x2="{c:.2f}" y2="{PZ(0):.2f}" stroke="{INT}" stroke-width="0.2" stroke-dasharray="1.5 1"/>')
+    body.append(t(c, PZ(0) - 1.0, "±0,00 podłoga (przybudówka za przejściem)", 2.1, anchor="end", fill=INT))
+    body.append(t(c, PZ(zg) + 3.0, f"teren {zg:+.2f} (zał.)".replace(".", ",").replace("-", "−"), 2.1, anchor="end", fill="#8a7f6e"))
+    body.append(f'<rect x="{PX(8.0):.2f}" y="{PZ(ZT-0.1):.2f}" width="{PX(8.28)-PX(8.0):.2f}" height="{PZ(-1.0)-PZ(ZT-0.1):.2f}" fill="#4a4a4a"/>')
+    body.append(t(PX(7.75), PZ(0.2), "tylna ściana domu", 2.2, fill=INT, rot=-90))
+    # --- zbiorniki i studzienki
+    for e in E:
+        if e["t"] != "well":
+            continue
+        col = PIPE_COL[e["k"]]
+        big = e["r"] > 0.5
+        lid = e["k"] == "lid"
+        cx, cy = PX(e["y"]), PY(e["x"])
+        if not lid:
+            body.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{e["r"]*SC:.2f}" fill="{col}" fill-opacity="{0.12 if big else 0.85}" stroke="{col if big else INK}" stroke-width="{0.4 if big else 0.25}"' + (' stroke-dasharray="2 1"' if big else '') + '/>')
+        else:
+            body.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{e["r"]*SC:.2f}" fill="none" stroke="{col}" stroke-width="0.3"/>')
+        a, b = PX(e["y"] - e["r"]), PZ(e["z"][1]); c, d = PX(e["y"] + e["r"]), PZ(e["z"][0])
+        body.append(f'<rect x="{a:.2f}" y="{b:.2f}" width="{c-a:.2f}" height="{d-b:.2f}" fill="{col}" fill-opacity="{0.10 if big else (0.25 if lid else 0.8)}" stroke="{col}" stroke-width="{0.4 if big else 0.25}"/>')
+        if big:
+            nm = {"ZD": "Zbiornik deszczówki", "ZS": "Szambo"}[e["code"]]
+            body.append(t(cx, cy - 3.0, nm, 2.6, "bold", fill=col))
+            body.append(t(cx, cy + 0.2, "Ø ≈ 1,81 · ok. 3 m³", 2.1, fill=col))
+            body.append(t(cx, PZ(-1.55), nm, 2.6, "bold", fill=col))
+            body.append(t(cx, PZ(-1.55) + 3.4, "kręgi Ø ≈ 1,81 m", 2.1, fill=col))
+            wl = tb + 0.10 + 1.50
+            body.append(f'<line x1="{a+0.8:.2f}" y1="{PZ(wl):.2f}" x2="{c-0.8:.2f}" y2="{PZ(wl):.2f}" stroke="{col}" stroke-width="0.3" stroke-dasharray="2 1"/>')
+            body.append(t(c - 1.2, PZ(wl) + 2.6, "max. woda ≈ 1,5 m", 1.8, anchor="end", fill=col))
+        elif not lid:
+            body.append(t(cx, cy - e["r"] * SC - 1.2, e["code"], 2.3, "bold", fill=col))
+            body.append(t((a + c) / 2, d + 3.0, e["code"], 2.3, "bold", fill=col))
+    # --- rury
+    pipes = []
+    for e in E:
+        if e["t"] != "pipe":
+            continue
+        segs = []
+        for a, b in zip(e["p"], e["p"][1:]):
+            c = clip_seg(a, b, [(0, 2.53), (1, Y0)])
+            if c:
+                segs.append(c)
+        if not segs:
+            continue
+        pipes.append((e, segs))
+    for e, segs in pipes:
+        col = PIPE_COL[e["k"]]
+        w = 2 * e["r"] * SC
+        for a, b in segs:
+            ya, yb = a[1], b[1]
+            body.append(f'<line x1="{PX(ya):.2f}" y1="{PY(a[0]):.2f}" x2="{PX(yb):.2f}" y2="{PY(b[0]):.2f}" stroke="{col}" stroke-width="{w:.2f}" stroke-linecap="round" opacity="0.85"/>')
+            za, zb = min(a[2], ZT - 0.05), min(b[2], ZT - 0.05)
+            body.append(f'<line x1="{PX(ya):.2f}" y1="{PZ(za):.2f}" x2="{PX(yb):.2f}" y2="{PZ(zb):.2f}" stroke="{col}" stroke-width="{w:.2f}" stroke-linecap="round" opacity="0.85"/>')
+    # etykiety rur (rzut) – ręcznie dobrane miejsca
+    LAB = {"S1": (8.55, 3.45, -1), "D1": (9.7, 3.95, 1), "K4": (9.8, 4.0, 1), "K5": (8.75, 3.62, 1), "S2": (10.3, 2.95, 1),
+           "Z1": (9.05, 3.42, -1), "Z2": (14.5, 4.2, 1), "Z3": (12.0, 3.40, -1), "Z4": (11.55, 3.18, -1), "RY1": (10.6, 4.59, -1),
+           "RY2": (12.35, 2.98, -1), "K2": (16.71, 2.95, -1), "K6": (20.4, 4.2, 1)}
+    for e, segs in pipes:
+        if e["code"] not in LAB:
+            continue
+        y, x, side = LAB[e["code"]]
+        body.append(t(PX(y), PY(x) - 2.0 * side + (0.8 if side < 0 else 0), e["code"], 2.1, "bold", fill=PIPE_COL[e["k"]]))
+    # Y
+    body.append(f'<circle cx="{PX(8.75):.2f}" cy="{PY(3.45):.2f}" r="1.0" fill="#fff" stroke="{INK}" stroke-width="0.3"/>')
+    body.append(t(PX(8.75) + 1.6, PY(3.45) + 3.6, "Y", 2.2, "bold", "start"))
+    # wymiary
+    yb = PY(XF) - 6
+    for d_, lab in [(4.85, "4,85 – oś zbiornika deszczówki"), (8.60, "8,60 – oś szamba")]:
+        body.append(dim_h(PX(8.28), PX(8.28 + d_), yb - (0 if d_ < 5 else 5.5), lab))
+    zd = PX(AY1) + 6
+    body.append(dim_v(zd, PZ(zg), PZ(tb), f"{(zg - tb):.2f} m".replace(".", ",")))
+    body.append(t(zd + 2, PZ(tt) + 0.8, f"strop {tt:+.2f}".replace(".", ",").replace("-", "−"), 2.0, anchor="start", fill=INT))
+    body.append(t(zd + 2, PZ(tb) + 0.8, f"dno {tb:+.2f}".replace(".", ",").replace("-", "−"), 2.0, anchor="start", fill=INT))
+    # --- legenda i tabela głębokości (prawa kolumna)
+    lx, ly = 336, 38
+    body.append(t(lx, ly, "Kanalizacja w przejściu", 3.2, "bold", "start"))
+    items = [("p_grey", "szara: K5 + S2 → R1 → Z1 → Y → S1"), ("p_out", "szambo → Z2 → R3 → Y → S1"), ("p_out", "przelew dolny Z3 → R3"),
+             ("p_wc", "WC: K4 (piętro), K2 (dół) → szambo"), ("p_rain", "rynny RY1, RY2 → zbiornik"), ("p_rain", "przelew górny Z4 → R2 → D1"),
+             ("p_pass", "K6 – przepust (pusty) do ogrodu")]
+    for i, (k, s_) in enumerate(items):
+        y = ly + 7 + i * 4.8
+        body.append(f'<line x1="{lx}" y1="{y-0.8}" x2="{lx+6}" y2="{y-0.8}" stroke="{PIPE_COL[k]}" stroke-width="1.6"/>')
+        body.append(t(lx + 8, y, s_, 2.1, anchor="start"))
+    y = ly + 7 + len(items) * 4.8 + 4
+    body.append(t(lx, y, "Studzienki PE Ø 315", 2.5, "bold", "start"))
+    for i, s_ in enumerate(["R1 sifonput 1×110 + syfon – szara", "R2 toezichtput 2×110 – przelew górny", "R3 toezichtput 3×110 – rewizja szamba"]):
+        body.append(t(lx, y + 4.5 + i * 4.0, s_, 2.1, anchor="start"))
+    y += 4.5 + 3 * 4.0 + 5
+    body.append(t(lx, y, "Głębokości osi (±0,00 = podłoga)", 2.5, "bold", "start"))
+    rows = [("wyjście K4, K5 z domu", U["up"]), ("wyjście S2, K6 z przybudówki", U["anx"]), ("wlot do szamba (K4, K2)", -0.60),
+            ("R1 wlot / wylot", -0.52), ("odpływ szamba → R3", -0.66), ("Y na S1 (dolna warstwa)", U["deep"]), ("przelew dolny / górny", -0.60)]
+    for i, (a_, z) in enumerate(rows):
+        yy = y + 4.5 + i * 4.0
+        body.append(t(lx, yy, a_, 2.1, anchor="start"))
+        body.append(t(lx + 70, yy, f"{z:+.2f}".replace(".", ",").replace("-", "−"), 2.1, anchor="end", fill=INT))
+    yy = y + 4.5 + len(rows) * 4.0 + 4
+    for line in ["Spadki na zewnątrz orientacyjne – rury", "opadają od domu do Y (−0,75).", "Zbiorniki: Ø wewn. ≈ 1,6 m; 1,5 m wody",
+                 "≈ 3,0 m³; strop pod chudziakiem, dno", "ok. 2,1 m pod terenem (zał.).", "Deszczówka ok. ¼ pod przybudówką.",
+                 "RY2 schodzi z okapu niskiego dachu", "(+2,70), na profilu ucięta."]:
+        body.append(t(lx, yy, line, 2.0, anchor="start", fill=INT)); yy += 3.4
+    sub = "Wg szkicu v6 z poprawkami właściciela (07.12.2026), ±20 cm. Przejście 1,96 m (projekt ogrodu 1:50). Rury Ø 110, w rzeczywistości pomarańczowe."
+    return svg_page(W_, H_, "".join(body) + title_block(W_, H_, "Przejście przy przybudówce – kanalizacja, szambo, deszczówka", sub, 20, "skala 1:50 (A3)"))
+
+
 if __name__ == "__main__":
     files = []
     for lv in [l for l in LEVELS if l["f"] <= 2]:
         fn = f"plan_{lv['f']}.svg"
         open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
     open("plan_0_kanalizacja.svg", "w", encoding="utf-8").write(plan(LEVELS[0], kan=True)); files.append("plan_0_kanalizacja.svg")
+    open("przejscie_kanalizacja.svg", "w", encoding="utf-8").write(passage_sheet()); files.append("przejscie_kanalizacja.svg")
     open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
     open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")
     open("ogrod.svg", "w", encoding="utf-8").write(garden_sheet()); files.append("ogrod.svg")

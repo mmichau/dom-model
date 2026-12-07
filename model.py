@@ -556,28 +556,68 @@ def ay(d):
     """y w przybudówce: d = odległość od tylnej ściany domu głównego (odczyt z planu z opisami)"""
     return YR - 0.09 + d
 
+# --- na zewnątrz (v7): przejście przy przybudówce, wg szkicu v6 zatwierdzonego przez właściciela 07.12.2026
+ZG = -0.10                    # teren w przejściu ❓ (10 cm poniżej podłogi)
+PW = 1.96                     # szerokość przejścia (projekt ogrodu 1:50)
+XF = AXR + PW                 # lico muru sąsiada
+TD = PW - 0.15                # zbiorniki: Ø zewn. (szambo 15 cm od muru sąsiada)
+TR = TD / 2
+T_TOP = CH_BOT - 0.03         # strop kręgów – pod chudziakiem (deszczówka wchodzi ¼ pod przybudówkę)
+T_BOT = ZG - 2.10             # dno: wlot ok. 0,6 m pod terenem + 1,5 m wody ❓
+TX, TY = AXR + 0.40 * TR, YR + 4.85   # deszczówka: 4,85 m od tylnej ściany domu głównego
+SX_, SY = AXR + TR, YR + 8.60         # szambo: 8,6 m, styka się z murem przybudówki
+RP = 0.1575                   # studzienki PE Ø 315
+R1, R2, R3 = (3.38, 9.55), (3.46, 10.94), (3.90, 11.59)
+YJ = (3.45, 8.75)             # trójnik Y: szara + odpływ szamba razem w S1
+TANKS = []
+
+
+def well(k, name, x, y, r, z0, z1, code=None):
+    E.append({"t": "well", "f": 5, "k": k, "x": round(x, 3), "y": round(y, 3), "r": round(r, 3), "z": [round(z0, 3), round(z1, 3)], "code": code or ""})
+    TANKS.append((code or "", name))
+
+
+box(5, "grunt", AXR, YR, ZG - 0.01, XF, AY1, ZG)
+well("tank_d", "Zbiornik deszczówki – kręgi betonowe Ø ≈ 1,81 m, ok. 3 m³, ¼ pod przybudówką", TX, TY, TR, T_BOT, T_TOP, "ZD")
+well("tank_s", "Szambo – kręgi betonowe Ø ≈ 1,81 m, ok. 3 m³, w osi przejścia, przy murze przybudówki", SX_, SY, TR, T_BOT, T_TOP, "ZS")
+for (cx, cy) in [(TX + 0.35, TY), (SX_, SY)]:  # włazy
+    well("lid", "", cx, cy, 0.30, T_TOP, ZG + 0.02)
+TANKS.pop(); TANKS.pop()
+well("p_grey", "R1 – sifonput PE Ø 315, 1 × 110 + syfon 110 (szara woda)", *R1, RP, ZG - 0.95, ZG, "R1")
+well("p_rain", "R2 – toezichtput PE Ø 315, 2 × 110 (górny przelew deszczówki → D1)", *R2, RP, ZG - 0.85, ZG, "R2")
+well("p_out", "R3 – toezichtput PE Ø 315, 3 × 110 (rewizja szamba + dolny przelew deszczówki)", *R3, RP, ZG - 0.95, ZG, "R3")
+
 # --- dom główny, dolna warstwa
-pipe("p_grey", "S1", "Szara woda do ulicy – ukośnie pod jadalnią i salonem (ok. 40 cm pod chudziakiem)",
-     [(3.45, R_OUT, Z_DEEP), (3.45, D_IN, Z_DEEP), (3.10, 0, Z_DEEP), (3.10, YF - OUT, Z_DEEP)], "szary → ulica")
-pipe("p_rain", "D1", "Deszczówka do ulicy – równolegle do S1 (po stronie ulicy jeszcze niepodpięta)",
-     [(3.70, R_OUT, Z_DEEP), (3.70, D_IN, Z_DEEP), (3.35, 0, Z_DEEP), (3.35, YF - OUT, Z_DEEP)], "deszczówka → ulica")
+pipe("p_grey", "S1", "Szara woda + odpływ szamba do ulicy – od trójnika Y w przejściu, ukośnie pod jadalnią i salonem (ok. 40 cm pod chudziakiem)",
+     [(*YJ, Z_DEEP), (3.45, D_IN, Z_DEEP), (3.10, 0, Z_DEEP), (3.10, YF - OUT, Z_DEEP)], "szary → ulica")
+pipe("p_rain", "D1", "Deszczówka do ulicy – od studzienki R2, równolegle do S1 (po stronie ulicy jeszcze niepodpięta)",
+     [(3.60, 10.83, -0.55), (3.95, 10.30, -0.60), (3.95, 9.20, -0.66), (3.70, 8.60, -0.72), (3.70, D_IN, Z_DEEP), (3.35, 0, Z_DEEP), (3.35, YF - OUT, Z_DEEP)], "przelew górny → ulica")
 # --- dom główny, górna warstwa: piony z łazienki na piętrze 1 w prawym murze
-pipe("p_wc", "K4", "WC z piętra 1 – pion w prawym murze, pod jadalnią do tylnej ściany",
-     [(XW, 5.80, F1), (XW, 5.80, Z_UP), (3.40, 6.50, Z_UP), (3.40, R_OUT, Z_UP)], "sanitarny → szambo")
-pipe("p_grey", "K5", "Prysznic, umywalki, wanna z piętra 1 – pion w prawym murze",
-     [(XW, 6.90, F1), (XW, 6.90, Z_UP), (3.80, 6.90, Z_UP), (3.80, R_OUT, Z_UP)], "szary → studzienka")
+pipe("p_wc", "K4", "WC z piętra 1 – pion w prawym murze, pod jadalnią, w przejściu ukośnie do muru sąsiada i wzdłuż niego do szamba",
+     [(XW, 5.80, F1), (XW, 5.80, Z_UP), (3.40, 6.50, Z_UP), (3.40, 8.60, -0.42), (4.40, 10.60, -0.48), (4.40, SY - 0.10, -0.58), (4.30, SY + 0.25, -0.60)], "sanitarny → szambo")
+pipe("p_grey", "K5", "Prysznic, umywalki, wanna z piętra 1 – pion w prawym murze, w przejściu do węzła z S2 przed R1",
+     [(XW, 6.90, F1), (XW, 6.90, Z_UP), (3.80, 6.90, Z_UP), (3.80, 8.55, -0.40), (3.05, 8.95, -0.44), (3.05, 9.95, -0.48), (3.22, 10.05, -0.50)], "szary → R1")
 # --- przybudówka
 XC = 2.07                     # rura zbiorcza wzdłuż prawej ściany
 Y_K1, Y_LZ, Y_WC, Y_PR, Y_K6 = ay(1.86), ay(7.74), ay(8.52), ay(9.95), ay(10.25)
-pipe("p_grey", "S2", "Szara rura zbiorcza przybudówki – wzdłuż ściany z oknami, wyjście przez prawą ścianę przy kuchni",
-     [(XC, Y_PR, Z_ANX), (XC, Y_K1, Z_ANX), (A_OUT, Y_K1, Z_ANX)], "szary → studzienka")
+pipe("p_grey", "S2", "Szara rura zbiorcza przybudówki – wzdłuż ściany z oknami, przez prawą ścianę przy kuchni do R1",
+     [(XC, Y_PR, Z_ANX), (XC, Y_K1, Z_ANX), (3.22, Y_K1, -0.50), (R1[0], R1[1] + RP, -0.52)], "szary → R1")
 pipe("p_grey", "K1", "Kuchnia – odpływ (kolano w górę)", [(1.90, Y_K1, 0), (1.90, Y_K1, Z_ANX), (XC, Y_K1, Z_ANX)], "szary")
 pipe("p_grey", "K3", "Pralnia – odpływ", [(0.87, Y_PR, 0), (0.87, Y_PR, Z_ANX), (XC, Y_PR, Z_ANX)], "szary")
 pipe("p_grey", "Ł1", "Łazienka na dole – umywalka / prysznic", [(1.08, Y_LZ, 0), (1.08, Y_LZ, Z_ANX), (XC, Y_LZ, Z_ANX)], "szary")
 pipe("p_wc", "K2", "WC na dole – osobno, 1 cm pod szarą, przez prawą ścianę prosto do szamba",
-     [(1.17, Y_WC, 0), (1.17, Y_WC, Z_WC), (A_OUT, Y_WC, Z_WC)], "sanitarny → szambo")
-pipe("p_pass", "K6", "Przepust z pralni na ogródek (pusta rura, rezerwa)",
-     [(1.39, Y_K6, 0), (1.39, Y_K6, Z_ANX), (A_OUT, Y_K6, Z_ANX)], "przepust")
+     [(1.17, Y_WC, 0), (1.17, Y_WC, Z_WC), (AXR + 0.35, Y_WC, Z_WC)], "sanitarny → szambo")
+pipe("p_pass", "K6", "Przepust z pralni na ogródek (pusta rura, rezerwa) – wzdłuż przejścia do końca przybudówki",
+     [(1.39, Y_K6, 0), (1.39, Y_K6, Z_ANX), (4.05, Y_K6, Z_ANX), (4.20, Y_K6 + 0.31, Z_ANX), (4.20, AY1, Z_ANX)], "przepust")
+# --- przejście: studzienki, zbiorniki, rynny
+pipe("p_grey", "Z1", "Z R1 (sifonput) do trójnika Y na S1", [(R1[0], R1[1] - RP, -0.62), (*YJ, Z_DEEP)], "szary → S1")
+pipe("p_out", "Z2", "Odpływ z szamba – wzdłuż muru sąsiada do R3, dalej do trójnika Y na S1",
+     [(4.05, SY - 0.80, -0.66), (4.20, SY - 1.70, -0.67), (4.20, 12.30, -0.69), (3.98, 11.72, -0.70), (3.88, 11.42, -0.71), (3.70, 9.20, -0.73), (*YJ, Z_DEEP)], "szambo → R3 → S1")
+pipe("p_out", "Z3", "Dolny przelew zbiornika deszczówki (obecny) do R3", [(3.40, TY - 0.85, -0.60), (3.40, 11.85, -0.64), (3.50, 11.68, -0.66), (3.75, 11.62, -0.68)], "przelew dolny → R3")
+pipe("p_rain", "Z4", "Górny przelew zbiornika (+10–15 cm) do R2", [(3.18, TY - 0.88, -0.48), (3.18, 11.20, -0.50), (3.33, 11.06, -0.52)], "przelew górny → R2")
+pipe("p_rain", "RY1", "Rynna 1 – narożnik przy drzwiach z jadalni, wzdłuż muru sąsiada do zbiornika z boku",
+     [(XF - 0.10, YR + 0.02, 0.60), (XF - 0.10, YR + 0.02, -0.40), (XF - 0.10, TY + 0.15, -0.44), (3.95, TY + 0.15, -0.45)], "deszczówka → zbiornik")
+pipe("p_rain", "RY2", "Rynna 2 – z niskiego dachu przybudówki, z góry do zbiornika", [(2.98, YR + 4.07, A_EAVE), (2.98, YR + 4.07, T_TOP - 0.10)], "deszczówka → zbiornik")
 
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
@@ -608,7 +648,10 @@ ASSUMPTIONS = [
     ("Wylewka (chape) na parterze", "7 cm", "w rzeczywistości różna per pomieszczenie"),
     ("Kanalizacja – trasy", "z planu z opisami właściciela, ±15 cm", "plan + zdjęcia z budowy 2024/25"),
     ("Kanalizacja – spadki", "pominięte (rury poziomo)", "głębokości: 40 / kilka / 10–15 cm pod chudziakiem"),
-    ("Kanalizacja za murem", "ucięta 30 cm za murem", "szambo, studzienka, rynny – następny etap"),
+    ("Kanalizacja na zewnątrz", "wg szkicu v6 (07.12.2026), ±20 cm", "zdjęcia 2025 + poprawki właściciela"),
+    ("Teren w przejściu", "−10 cm od podłogi", "do zmierzenia"),
+    ("Zbiorniki – głębokość", "dno ok. 2,1 m pod terenem, strop pod chudziakiem", "Ø wewn. 1,6 × 1,5 m wody ≈ 3 m³"),
+    ("Spadki na zewnątrz", "orientacyjne, 0,4 → 0,75 m pod podłogą", "do zmierzenia"),
 ]
 
 MEAS = [
@@ -624,7 +667,7 @@ DATA = {
     "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE, "plot": [YF, GY1]},
     "info": {"eave": EAVE, "ridge": RIDGE, "pitch": PITCH, "len": AY1 - YF, "width": XR - XL,
              "annex": [AXR - XL, AY1 - AY0], "a_eave": A_EAVE, "a_high": A_HIGH},
-    "assumptions": ASSUMPTIONS, "pipes": PIPES, "under": {"ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
+    "assumptions": ASSUMPTIONS, "pipes": PIPES, "tanks": TANKS, "under": {"zg": ZG, "t_top": T_TOP, "t_bot": T_BOT, "ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
     "garden": {"items": GARDEN_ITEMS, "labels": GLABELS, "plants": PLANTS, "end": GY1, "len": GY1 - AY1},
 }
 
