@@ -599,12 +599,13 @@ pipe("p_grey", "K5", "Prysznic, umywalki, wanna z piętra 1 – pion w prawym mu
      [(XW, 6.90, F1), (XW, 6.90, Z_UP), (3.80, 6.90, Z_UP), (3.80, 8.55, -0.40), (3.05, 8.95, -0.44), (3.05, 9.95, -0.48), (3.22, 10.05, -0.50)], "szary → R1")
 # --- przybudówka
 XC = 2.07                     # rura zbiorcza wzdłuż prawej ściany
-Y_K1, Y_LZ, Y_WC, Y_PR, Y_K6 = ay(1.86), ay(7.74), ay(8.52), ay(9.95), ay(10.25)
+Y_K1, Y_LZ, Y_WC, Y_PR, Y_K6 = ay(1.86), LZ0 + 0.60, ay(8.52), PR0 + 0.60, ay(10.25)   # v8: Ł1 i K3 wg zdjęć 05.07.2025
+Z_OUT = CH_TOP + 0.06         # v8: wyjścia Ø 110 kończą się tuż nad chudziakiem, dalej czarne Ø 50/75 w warstwie PUR
 pipe("p_grey", "S2", "Szara rura zbiorcza przybudówki – wzdłuż ściany z oknami, przez prawą ścianę przy kuchni do R1",
      [(XC, Y_PR, Z_ANX), (XC, Y_K1, Z_ANX), (3.22, Y_K1, -0.50), (R1[0], R1[1] + RP, -0.52)], "szary → R1")
-pipe("p_grey", "K1", "Kuchnia – odpływ (kolano w górę)", [(1.90, Y_K1, 0), (1.90, Y_K1, Z_ANX), (XC, Y_K1, Z_ANX)], "szary")
-pipe("p_grey", "K3", "Pralnia – odpływ", [(0.87, Y_PR, 0), (0.87, Y_PR, Z_ANX), (XC, Y_PR, Z_ANX)], "szary")
-pipe("p_grey", "Ł1", "Łazienka na dole – umywalka / prysznic", [(1.08, Y_LZ, 0), (1.08, Y_LZ, Z_ANX), (XC, Y_LZ, Z_ANX)], "szary")
+pipe("p_grey", "K1", "Kuchnia – zlew przy murze sąsiada (wyjście Ø 110 ok. 0,8 m od muru; v8)", [(0.85, Y_K1, Z_OUT), (0.85, Y_K1, Z_ANX), (XC, Y_K1, Z_ANX)], "szary")
+pipe("p_grey", "K3", "Pralnia – odpływ (pralka, kotłownia)", [(0.90, Y_PR, Z_OUT), (0.90, Y_PR, Z_ANX), (XC, Y_PR, Z_ANX)], "szary")
+pipe("p_grey", "Ł1", "Łazienka na dole – umywalka / prysznic", [(0.75, Y_LZ, Z_OUT), (0.75, Y_LZ, Z_ANX), (XC, Y_LZ, Z_ANX)], "szary")
 pipe("p_wc", "K2", "WC na dole – osobno, 1 cm pod szarą, przez prawą ścianę prosto do szamba",
      [(1.17, Y_WC, 0), (1.17, Y_WC, Z_WC), (AXR + 0.35, Y_WC, Z_WC)], "sanitarny → szambo")
 pipe("p_pass", "K6", "Przepust z pralni na ogródek (pusta rura, rezerwa) – wzdłuż przejścia do końca przybudówki",
@@ -619,6 +620,172 @@ pipe("p_rain", "RY1", "Rynna 1 – narożnik przy drzwiach z jadalni, wzdłuż m
      [(XF - 0.10, YR + 0.02, 0.60), (XF - 0.10, YR + 0.02, -0.40), (XF - 0.10, TY + 0.15, -0.44), (3.95, TY + 0.15, -0.45)], "deszczówka → zbiornik")
 pipe("p_rain", "RY2", "Rynna 2 – z niskiego dachu przybudówki, z góry do zbiornika", [(2.98, YR + 4.07, A_EAVE), (2.98, YR + 4.07, T_TOP - 0.10)], "deszczówka → zbiornik")
 
+# ================= INSTALACJE NA CHUDZIAKU I W ŚCIANACH (f=6, v8) =================
+# Wg szkicu v3 uzgodnionego z właścicielem 08.12.2026 (Plan_domu/06_Instalacje_na_chudziaku), ±20–30 cm.
+# Wszystko leży na chudziaku (w warstwie PUR 11 cm); w ścianach – w bruzdach, zatynkowane (widać w trybie przezroczystym).
+INST = []                     # (system, kod, opis) do tabeli
+ZC = CH_TOP                   # wierzch chudziaka
+R16, R25, R32 = 0.013, 0.017, 0.021   # alupex 16 w peszlu, 25 mm (prysznice, pot filler), woda główna
+RG, RE, REB = 0.014, 0.010, 0.020     # gaz stal DN 20, peszel elektryczny, peszel kabla 5×16
+RD50, RD75 = 0.025, 0.0375            # czarne odpływy nad chudziakiem
+SYS = {"gaz": "Gaz", "woda": "Woda c/n", "el": "Elektryka", "odp": "Odpływy nad chudziakiem"}
+
+
+def inst(s, k, code, desc, pts, r, z=None, table=True):
+    """Rura/peszel: pts = [(x, y) albo (x, y, z)]; bez z – leży na chudziaku (oś = wierzch chudziaka + r)."""
+    zz = ZC + r if z is None else z
+    P_ = [(p[0], p[1], p[2] if len(p) > 2 else zz) for p in pts]
+    E.append({"t": "inst", "f": 6, "s": s, "k": k, "r": r, "code": code, "p": [[round(v, 3) for v in q] for q in P_]})
+    if table and code:
+        INST.append((SYS[s], code, desc))
+
+
+def offset(pts, d):
+    """Linia równoległa do łamanej (x, y) w odległości d (w lewo od kierunku)."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        nx = ny = 0.0
+        for j in (i - 1, i):
+            if 0 <= j < n - 1:
+                (x0, y0), (x1, y1) = pts[j][:2], pts[j + 1][:2]
+                L = math.hypot(x1 - x0, y1 - y0) or 1
+                nx += -(y1 - y0) / L; ny += (x1 - x0) / L
+        L = math.hypot(nx, ny) or 1
+        nx, ny = nx / L, ny / L
+        # korekta narożnika (miter)
+        if 0 < i < n - 1:
+            (x0, y0), (x1, y1) = pts[i - 1][:2], pts[i][:2]
+            L1 = math.hypot(x1 - x0, y1 - y0) or 1
+            cosa = (-(y1 - y0) / L1) * nx + ((x1 - x0) / L1) * ny
+            f = 1 / max(cosa, 0.5)
+        else:
+            f = 1
+        out.append((pts[i][0] + nx * d * f, pts[i][1] + ny * d * f))
+    return out
+
+
+def bundle(s, spec, path, code, desc, gap=0.006):
+    """Wiązka rur obok siebie wzdłuż łamanej; spec = [(k, r), ...] od lewej do prawej."""
+    W_ = sum(2 * r for _, r in spec) + gap * (len(spec) - 1)
+    pos = -W_ / 2
+    lines = []
+    for i, (k, r) in enumerate(spec):
+        c = pos + r
+        pos += 2 * r + gap
+        line = offset(path, -c)
+        inst(s, k, code if i == 0 else "", desc, line, r, table=(i == 0))
+        lines.append(line)
+    return lines
+
+
+def up(s, k, x, y, z1, r, z0=None, code="", desc=""):
+    """Pion (w ścianie / do odbiornika) od chudziaka do z1."""
+    inst(s, k, code, desc, [(x, y, (ZC + r) if z0 is None else z0), (x, y, z1)], r, table=bool(code))
+
+
+# --- GAZ: gazomierz we wnęce przy drzwiach → hol → salon → klatka → przejście → kuchnia → mur sąsiada → kocioł
+GAS = [(0.12, 0.35), (0.12, 1.25), (1.30, 1.80), (1.47, 1.85), (1.47, 3.45), (1.80, 3.65), (1.80, 7.95), (1.80, 8.40),
+       (1.80, 12.60), (0.36, 12.60), (0.36, PR0 + 0.20), (0.75, PR0 + 0.20)]
+inst("gaz", "i_gas", "G", "Gaz – stal żółta DN 20 ❓: z gazomierza we wnęce przy drzwiach, przez hol, wzdłuż ściany holu i klatki, prosto przez kuchnię, kolano 1,5 m przed spiżarnią, wzdłuż muru sąsiada do kotła", GAS, RG)
+up("gaz", "i_gas", 0.12, 0.35, 1.05, RG)                      # z gazomierza w dół
+up("gaz", "i_gas", 0.75, PR0 + 0.20, 1.20, RG)                # do kotła
+
+# --- WODA GŁÓWNA (≥ 32 mm): wodomierz we wnęce → hol ukośnie → salon (1,5 m od frontu) → z wiązką B → kotłownia R1
+WM = [(0.10, 0.50), (1.30, 1.45), (1.62, 1.50), (1.62, 3.50), (1.95, 3.62), (1.95, 7.90), (1.98, 8.40), (1.98, 12.40),
+      (1.98, 14.30), (1.85, Z0 + 0.6), (1.85, PR0 + 0.85), (1.30, PR0 + 0.85), (0.20, PR0 + 0.85)]
+inst("woda", "i_main", "W", "Woda główna (gruba niebieska, ≥ 32 mm): z wodomierza we wnęce licznikowej do rozdzielacza R1 w kotłowni", WM, R32)
+up("woda", "i_main", 0.10, 0.50, 0.75, R32)
+up("woda", "i_main", 0.20, PR0 + 0.85, 0.30, R32)
+
+# --- WIĄZKA GŁÓWNA z kotłowni do jadalni (pod ścianą z oknami przybudówki)
+# skład (od strony okien): R2 grzejniki 4 pary, R1 łazienka 1 p. (umywalki 2 × c/z, prysznic c/z 25 mm), R4 WC 1 p.
+MAIN = [("i_hw", R16), ("i_cw", R16)] * 4 + [("i_hw", R16), ("i_cw", R16), ("i_hw", R16), ("i_cw", R16), ("i_hw", R25), ("i_cw", R25), ("i_rainw", R16)]
+MPATH = [(0.75, PR0 + 0.35), (1.25, PR0 + 0.70), (1.70, PR0 + 0.72), (2.24, PR0 + 0.45), (2.24, 12.40), (2.24, 8.55), (2.20, 8.05)]
+bundle("woda", MAIN, MPATH, "C1", "Wiązka główna c/n: z rozdzielaczy R2 (grzejniki, 4 pary), R1 (łazienka 1 p.) i R4 (WC 1 p.) przez drzwi pralni, wzdłuż ściany z oknami przybudówki do jadalni (15 rur)")
+# wiązka A: łukiem do ściany komina; piony w bruzdach (do łazienki 1 p. i grzejników – przypisanie ❓ na później)
+A_SPEC = MAIN[4:]          # 2 pary grzejników + łazienka 1 p. (6) + WC 1 p. (1)
+APATH = [(2.20, 8.05), (2.55, 7.60), (3.50, 7.30), (4.30, 7.30)]
+la = bundle("woda", A_SPEC, APATH, "C2", "Wiązka A: łukiem przez jadalnię do ściany komina, piony w bruzdach do łazienki 1 p. (umywalki, prysznic, WC) i grzejników ❓")
+for i, ln in enumerate(la):
+    x, y = ln[-1]
+    yy = (7.12 + i * 0.035) if i < 4 else (7.88 - (i - 4) * 0.035)   # 2 pary w bruździe ok. 1 m od tylnej ściany, reszta przy narożniku ❓
+    k_, r_ = A_SPEC[i]
+    inst("woda", k_, "", "", [(x, y), (4.58, yy), (W_IN + 0.06, yy)], r_, table=False)
+    up("woda", k_, W_IN + 0.06, yy, F1 - 0.15, r_)
+# wiązka B: 2 pary grzejników (sypialnia, 2 piętro) wzdłuż ściany klatki i holu do narożnika front | hol, tam w górę
+B_SPEC = MAIN[:4]
+BPATH = [(2.10, 8.05), (2.10, 7.70), (2.13, 3.75), (1.78, 3.55), (1.78, 0.30)]
+lb = bundle("woda", B_SPEC, BPATH, "C3", "Wiązka B: 2 pary grzejników (sypialnia 1 p., 2 piętro) wzdłuż ściany klatki i holu do narożnika front | hol, pion w górę")
+for i, ln in enumerate(lb):
+    x, y = ln[-1]
+    xx = 1.47 + i * 0.035
+    k_, r_ = B_SPEC[i]
+    inst("woda", k_, "", "", [(x, y), (xx, 0.12), (xx, -0.06)], r_, table=False)
+    up("woda", k_, xx, -0.06, F1 - 0.15, r_)
+# linia wzdłuż muru sąsiada (przybudówka): R1 → łazienka parter (umywalka, prysznic) → kuchnia (zlew, zmywarka, pot filler)
+SIDE = [("i_hw", R16), ("i_cw", R16), ("i_hw", R25), ("i_cw", R25), ("i_hw", R16), ("i_cw", R16), ("i_cw", R16), ("i_cw", R25)]
+SPATH = [(0.30, PR0 + 0.45), (0.17, PR0 + 0.30), (0.17, LZ0 + 0.20), (0.17, 10.10)]
+ls = bundle("woda", SIDE, SPATH, "C4", "Linia wzdłuż muru sąsiada: z R1 przez łazienkę i spiżarnię do kuchni – łazienka parter (umywalka, prysznic 25 mm), kuchnia (zlew c/z, zmywarka, pot filler 25 mm)")
+taps = [(0, LZ0 + 0.45, 1.00), (1, LZ0 + 0.45, 1.00), (2, LZ0 + 1.15, 1.10), (3, LZ0 + 1.15, 1.10),
+        (4, 10.00, 0.50), (5, 10.06, 0.50), (6, 10.60, 0.40), (7, 13.60, 1.45)]
+for i, yy, zt in taps:
+    k_, r_ = SIDE[i]
+    line = ls[i]
+    x0 = line[2][0]
+    if yy < line[-1][1] - 0.01:     # kuchnia: przedłużenie wzdłuż muru
+        inst("woda", k_, "", "", [(x0, line[-1][1]), (x0, yy)], r_, table=False)
+    inst("woda", k_, "", "", [(x0, yy), (-0.05, yy)], r_, table=False)
+    up("woda", k_, -0.05, yy, zt, r_)
+# deszczówka: pobór ze zbiornika do pompy (biała) + dopełnianie zbiornika z sieci (niebieska, R1 zimna wyj. 6)
+RAIN = [(2.52, 12.78), (1.78, 12.78), (1.78, LZ0 + 0.90), (1.30, LZ0 + 0.90), (1.30, PR0 + 0.15)]
+inst("woda", "i_rainw", "D", "Pobór deszczówki (biała): ze zbiornika przez ścianę z oknami na końcu kuchni, przez hol i łazienkę, przez ścianę do pompy Kärcher w pralni", RAIN, R16)
+inst("woda", "i_rainw", "", "", [(2.52, 12.78, ZC + R16), (2.56, 12.86, T_TOP - 0.15)], R16, table=False)
+up("woda", "i_rainw", 1.30, PR0 + 0.15, 0.35, R16)
+inst("woda", "i_cw", "DZ", "Dopełnianie zbiornika z sieci (R1 zimna, wyjście 6) – odejście od wiązki głównej przy zbiorniku", [(2.40, 13.00), (2.60, 13.00)], R16)
+inst("woda", "i_cw", "", "", [(2.60, 13.00, ZC + R16), (2.64, 13.06, T_TOP - 0.15)], R16, table=False)
+# WC parter: deszczówka z R4 (biała w niebieskiej otulinie) przez hol i drzwi łazienki do stelaża
+inst("woda", "i_rainw", "D5", "WC parter – deszczówka z R4 (wyjście 5): z pralni przez hol i drzwi łazienki do stelaża", [(1.40, PR0 + 0.30), (1.72, PR0 + 0.55), (1.72, LZ0 + 1.00), (1.20, LZ0 + 1.05), (0.80, LZ1 - 0.10)], R16)
+up("woda", "i_rainw", 0.80, LZ1 - 0.10, 0.80, R16)
+# K6 – woda do ogrodu (czerwona, R4 wyj. 2) do rury osłonowej w narożniku przy drzwiach
+inst("woda", "i_hw", "D2", "Ogród – deszczówka z R4 (wyjście 2), czerwona rura do osłony Ø 110 w narożniku przy drzwiach (K6)", [(1.20, PR0 + 0.25), (1.39, Y_K6)], R16)
+
+# --- ODPŁYWY nad chudziakiem: czarne Ø 50/75 od wyjść Ø 110 do odbiorników
+inst("odp", "i_drain", "K1a", "Kuchnia – zlew: czarna Ø 50/75 od K1 do muru sąsiada, w górę do syfonu", [(0.85, Y_K1), (0.05, Y_K1 + 0.08)], RD50)
+up("odp", "i_drain", -0.04, Y_K1 + 0.08, 0.50, RD50)
+inst("odp", "i_drain", "Ł1a", "Łazienka parter – umywalka: czarna od Ł1 do muru sąsiada, w bruździe do ok. 0,55 m", [(0.75, Y_LZ), (0.05, LZ0 + 0.50)], RD50)
+up("odp", "i_drain", -0.04, LZ0 + 0.50, 0.55, RD50)
+inst("odp", "i_drain", "Ł1b", "Łazienka parter – prysznic: czarna od Ł1 ukośnie do muru sąsiada (bliżej pralni), kolano w górę", [(0.75, Y_LZ), (0.30, LZ0 + 1.05), (0.10, LZ0 + 1.12)], RD50)
+up("odp", "i_drain", 0.10, LZ0 + 1.12, ZC + 0.16, RD50)
+inst("odp", "i_drain", "K3a", "Pralnia – odpływ pralki / kotłowni: czarna od K3 ukośnie do muru sąsiada", [(0.90, Y_PR), (0.05, PR0 + 0.90)], RD50)
+up("odp", "i_drain", -0.04, PR0 + 0.90, 0.40, RD50)
+
+# --- ELEKTRYKA (reprezentatywnie: peszle po 1 na kilka przewodów)
+BRN = [(0.06, 0.45), (0.06, 7.72)]
+inst("el", "i_br", "E1", "Zasilanie: kabel 5 × 16 mm² w brązowym peszlu – z licznika wzdłuż muru hol / schody do przejścia do piwnicy (rozdzielnica w piwnicy)", BRN, REB)
+inst("el", "i_el", "", "", [(0.11, 0.45), (0.11, 7.72)], RE, table=False)   # biały: uziemienie + rezerwa
+up("el", "i_br", 0.06, 0.45, 1.6, REB); up("el", "i_br", 0.06, 7.72, ZC - 0.6, REB, z0=ZC + REB)
+inst("el", "i_el", "E2", "Ok. 6 peszli z salonu w narożnik hol | schody i przez strop piwnicy do rozdzielnicy", [(1.55, 0.30), (1.55, 3.50), (1.00, 4.72)], RE)
+for i in range(6):
+    up("el", "i_el", 0.90 + i * 0.025, 4.76, ZC - 0.5, RE, z0=ZC + RE)
+duct = [(1.95, 4.90), (4.58, 2.95)]
+inst("el", "i_duct", "E3", "Kanał kablowy (biała listwa) w poprzek salonu / jadalni – dużo przewodów; od narożnika schodów do ściany komina za kominkiem", duct, 0.025)
+up("el", "i_duct", W_IN + 0.04, 2.95, 0.30, 0.02, z0=ZC + 0.025)
+inst("el", "i_el", "E4", "Gniazdka po obu stronach kominka – peszel okrąża kominek", [(4.58, 2.95), (4.58, 2.45), (4.28, 2.42), (4.28, 1.48), (4.58, 1.45)], RE)
+up("el", "i_el", W_IN + 0.04, 2.45, 0.30, RE); up("el", "i_el", W_IN + 0.04, 1.45, 0.30, RE)
+FIB = [(4.60, 0.06), (1.62, 0.06), (1.58, 0.30), (1.58, 3.50), (1.05, 4.72)]
+inst("el", "i_fib", "E5", "Światłowód w peszlu: wchodzi piętro wyżej przez ścianę zewnętrzną, schodzi w narożniku front | komin, pod oknem i wzdłuż holu do piwnicy", FIB, RE)
+up("el", "i_fib", 4.60, 0.06, F1 - 0.15, RE); up("el", "i_fib", 1.05, 4.72, ZC - 0.5, RE, z0=ZC + RE)
+inst("el", "i_el", "E6", "Ok. 15 peszli przez tylną ścianę domu do kuchni, wzdłuż muru sąsiada (gniazda kuchni); część ukośnie do zlewu", [(1.20, 7.90), (0.50, 8.45), (0.50, 13.90)], RE)
+inst("el", "i_el", "", "", [(1.40, 8.40), (0.55, 9.95)], RE, table=False)
+inst("el", "i_el", "E7", "Ok. 8 peszli wzdłuż wiązki głównej do holu przybudówki i oranżerii (wzdłuż muru sąsiada, puszki ok. 0,3 m)", [(1.90, 8.10), (1.90, 12.50), (1.90, 14.30), (1.92, Z1 - 0.10), (1.60, O0 + 0.30), (0.15, O0 + 0.60), (0.15, O1 - 0.30)], RE)
+inst("el", "i_steel", "E8", "Peszel (srebrny) do gniazda na ścianie między oknami kuchni – szafka kawowa (czajnik, ekspres)", [(1.92, 12.55), (2.48, 12.55), (2.48, 11.50)], RE)
+up("el", "i_steel", AX_IN + 0.04, 11.50, 1.10, RE)
+
+INST_LEG = [("i_gas", "gaz (stal żółta)"), ("i_main", "woda główna ≥ 32 mm"), ("i_hw", "ciepła / zasilanie c.o."), ("i_cw", "zimna / powrót c.o."),
+            ("i_rainw", "deszczówka (biała)"), ("i_drain", "odpływy czarne Ø 50/75"), ("i_el", "peszle elektryczne"), ("i_br", "kabel 5 × 16 mm²"),
+            ("i_fib", "światłowód"), ("i_duct", "kanał kablowy"), ("i_steel", "peszel do gniazda (srebrny)")]
+
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
     {"f": 1, "name": "Piętro 1", "z": F1, "cut": F1 + 1.2, "ceil": F1 + H1},
@@ -626,6 +793,7 @@ LEVELS = [
     {"f": 3, "name": "Dach", "z": 0, "cut": 0, "ceil": None},
     {"f": 4, "name": "Ogród", "z": 0, "cut": 1.0, "ceil": None},
     {"f": 5, "name": "Pod posadzką", "z": CH_BOT, "cut": 0, "ceil": None},
+    {"f": 6, "name": "Instalacje", "z": CH_TOP, "cut": 0, "ceil": None},
 ]
 
 ASSUMPTIONS = [
@@ -652,6 +820,10 @@ ASSUMPTIONS = [
     ("Teren w przejściu", "−10 cm od podłogi", "do zmierzenia"),
     ("Zbiorniki – głębokość", "dno ok. 2,1 m pod terenem, strop pod chudziakiem", "Ø wewn. 1,6 × 1,5 m wody ≈ 3 m³"),
     ("Spadki na zewnątrz", "orientacyjne, 0,4 → 0,75 m pod podłogą", "do zmierzenia"),
+    ("Instalacje na chudziaku (v8)", "wg szkicu v3 z 08.12.2026, ±20–30 cm", "zdjęcia 05.07.2025 + dokumentacja kotłowni + odpowiedzi właściciela"),
+    ("Wiązki c/n – liczba i kolejność rur", "z opisów rozdzielaczy R1, R2, R4", "piony w ścianie komina: przypisanie do łazienki / grzejników ❓"),
+    ("Elektryka", "reprezentatywnie – 1 peszel na grupę przewodów", "trasy główne ze zdjęć"),
+    ("Średnice", "alupex 16, prysznice / pot filler 25, woda główna 32, gaz DN 20 ❓", "właściciel 08.12.2026"),
 ]
 
 MEAS = [
@@ -667,7 +839,7 @@ DATA = {
     "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE, "plot": [YF, GY1]},
     "info": {"eave": EAVE, "ridge": RIDGE, "pitch": PITCH, "len": AY1 - YF, "width": XR - XL,
              "annex": [AXR - XL, AY1 - AY0], "a_eave": A_EAVE, "a_high": A_HIGH},
-    "assumptions": ASSUMPTIONS, "pipes": PIPES, "tanks": TANKS, "under": {"zg": ZG, "t_top": T_TOP, "t_bot": T_BOT, "ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
+    "assumptions": ASSUMPTIONS, "pipes": PIPES, "inst": INST, "inst_leg": INST_LEG, "tanks": TANKS, "under": {"zg": ZG, "t_top": T_TOP, "t_bot": T_BOT, "ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
     "garden": {"items": GARDEN_ITEMS, "labels": GLABELS, "plants": PLANTS, "end": GY1, "len": GY1 - AY1},
 }
 

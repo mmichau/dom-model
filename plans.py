@@ -94,7 +94,7 @@ def set_origin(f):
     OY = 240.0 if f == 0 else 180.0
 
 
-def plan(level, kan=False):
+def plan(level, kan=False, inst=False):
     f, cut = level["f"], level["cut"]
     set_origin(f)
     walls, glass, stairs, doors = [], [], [], []
@@ -243,6 +243,10 @@ def plan(level, kan=False):
            1: "Wymiary w cm z planu aktualnego (mur surowy). Wysokość podłoga–sufit 269 cm. Schody schematycznie.",
            2: "Wymiary w cm z planu aktualnego (mur surowy), w poziomie podłogi; skosy od ścianki kolankowej 60 cm (zał.)."}[f]
     head = {0: "Parter – rzut", 1: "Piętro 1 – rzut", 2: "Poddasze – rzut"}[f]
+    if inst:
+        body += inst_overlay()
+        head = "Parter – instalacje na chudziaku i w ścianach"
+        sub = "Wg szkicu v3 uzgodnionego 08.12.2026 (±20–30 cm). Wiązki c/n rura po rurze wg opisów rozdzielaczy R1, R2, R4; elektryka reprezentatywnie."
     if kan:
         body += kan_overlay()
         head = "Parter – kanalizacja pod posadzką i w przejściu"
@@ -308,6 +312,51 @@ def kan_overlay():
     for line in ["Warstwy: chape 7 (zał.) + PUR 11", f"+ chudziak 11 cm; spód chudziaka {U['ch_bot']:.2f} m".replace(".", ",").replace("-", "−"),
                  "W domu spadki pominięte (poziomo).", "Wszystkie rury w rzeczywistości", "pomarańczowe – kolory tylko", "dla czytelności."]:
         out.append(t(x0, yy, line, 1.9, anchor="start", fill=INT)); yy += 3.3
+    return out
+
+
+INST_COL = {"i_gas": "#e6b800", "i_main": "#0b2f8a", "i_hw": "#d62020", "i_cw": "#1e5bd8", "i_rainw": "#9fb7c8", "i_drain": "#1f1f1f",
+            "i_el": "#8a8a8a", "i_br": "#7a3b16", "i_fib": "#18a058", "i_duct": "#c9c9c9", "i_steel": "#a8b0b8"}
+
+
+def inst_overlay():
+    out = []
+    # wyjścia Ø 110 (kanalizacja) jako punkty odniesienia
+    for e in E:
+        if e["t"] == "pipe" and e["code"] in ("K1", "K3", "Ł1", "K2", "K4", "K5"):
+            a = e["p"][0]
+            cx, cy = P(a[0], a[1])
+            out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="1.1" fill="#e07a2e" stroke="{INK}" stroke-width="0.2"/>')
+            out.append(t(cx + 1.6, cy - 1.0, e["code"], 1.8, "bold", "start", fill="#a04000"))
+    for e in E:
+        if e["t"] != "inst":
+            continue
+        col = INST_COL[e["k"]]
+        pts = [q for i, q in enumerate(e["p"]) if i == 0 or (abs(q[0] - e["p"][i - 1][0]) > 1e-6 or abs(q[1] - e["p"][i - 1][1]) > 1e-6)]
+        w = max(0.25, e["r"] * 2 * S)
+        if len(pts) > 1:
+            d = " ".join("%.2f,%.2f" % P(q[0], q[1]) for q in pts)
+            out.append(f'<polyline points="{d}" fill="none" stroke="{col}" stroke-width="{w:.2f}" stroke-linejoin="round" opacity="0.95"/>')
+        a, b = e["p"][0], e["p"][-1]
+        if len(e["p"]) == 2 and abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) < 1e-6 and b[2] > a[2] + 0.3:
+            cx, cy = P(a[0], a[1])
+            out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{max(0.5, e["r"] * S):.2f}" fill="#fff" stroke="{col}" stroke-width="0.3"/>')
+    x0, y0 = 10, 26
+    out.append(t(x0, y0, "Instalacje na chudziaku", 3.0, "bold", "start"))
+    for i, (k, s_) in enumerate(D["inst_leg"]):
+        y = y0 + 6 + i * 4.4
+        out.append(f'<line x1="{x0}" y1="{y-0.8}" x2="{x0+6}" y2="{y-0.8}" stroke="{INST_COL[k]}" stroke-width="1.1"/>')
+        out.append(t(x0 + 8, y, s_, 2.0, anchor="start"))
+    y = y0 + 6 + len(D["inst_leg"]) * 4.4 + 1
+    out.append(f'<circle cx="{x0+3}" cy="{y-0.8}" r="0.9" fill="#fff" stroke="{INK}" stroke-width="0.4"/>')
+    out.append(t(x0 + 8, y, "pion w ścianie / do odbiornika", 2.0, anchor="start"))
+    y += 4.4
+    out.append(f'<circle cx="{x0+3}" cy="{y-0.8}" r="1.1" fill="#e07a2e" stroke="{INK}" stroke-width="0.2"/>')
+    out.append(t(x0 + 8, y, "wyjście Ø 110 (kanalizacja)", 2.0, anchor="start"))
+    y += 7
+    for line in ["Wszystko leży na chudziaku,", "w warstwie PUR 11 cm.", "W przybudówce brak pionów", "w górę (poza odbiornikami).",
+                 "Rozdzielnica prądu w piwnicy.", "Gaz bez odgałęzień – do kotła."]:
+        out.append(t(x0, y, line, 1.9, anchor="start", fill=INT)); y += 3.3
     return out
 
 
@@ -734,6 +783,7 @@ if __name__ == "__main__":
         fn = f"plan_{lv['f']}.svg"
         open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
     open("plan_0_kanalizacja.svg", "w", encoding="utf-8").write(plan(LEVELS[0], kan=True)); files.append("plan_0_kanalizacja.svg")
+    open("plan_0_instalacje.svg", "w", encoding="utf-8").write(plan(LEVELS[0], inst=True)); files.append("plan_0_instalacje.svg")
     open("przejscie_kanalizacja.svg", "w", encoding="utf-8").write(passage_sheet()); files.append("przejscie_kanalizacja.svg")
     open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
     open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")

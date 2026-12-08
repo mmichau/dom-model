@@ -62,4 +62,5 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 | v5 | stalowy słup w narożniku oranżerii, Velux w biurze 2 |
 | v6 | warstwy pod posadzką parteru (chape zał., PUR 11, chudziak 11) i kanalizacja Ø 110: trasy, głębokości, piony z piętra; arkusz „Parter – kanalizacja” |
 | v7 | kanalizacja w przejściu: szambo i zbiornik deszczówki (kręgi Ø ≈ 1,81, ok. 3 m³), studzienki R1–R3 PE Ø 315, trójnik Y na S1, rynny, przelewy, K6 do końca przejścia; arkusz „Przejście” 1:50 (A3) |
+| v8 | instalacje na chudziaku i w ścianach (szkic v3 z 08.12.2026): gaz, woda główna, wiązki c/n rura po rurze (R1, R2, R4), deszczówka, czarne odpływy Ø 50/75, elektryka; przełącznik „Instalacje” z podziałem na systemy; K1, Ł1, K3 przesunięte wg zdjęć; arkusz „Parter – instalacje” |
 | – | `render.py`: render fotorealistyczny (Blender/Cycles) |
