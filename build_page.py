@@ -3,7 +3,7 @@ import json, re, sys
 local = "--local" in sys.argv
 tpl = open("template.html", encoding="utf-8").read()
 model = open("model.json", encoding="utf-8").read()
-sheets = [("plan_0.svg", "Parter – rzut 1:100"), ("plan_1.svg", "Piętro 1 – rzut 1:100"), ("plan_2.svg", "Poddasze – rzut 1:100"), ("plan_0_kanalizacja.svg", "Parter – kanalizacja pod posadzką i w przejściu 1:100"), ("plan_0_instalacje.svg", "Parter – instalacje na chudziaku i w ścianach 1:100"), ("przejscie_kanalizacja.svg", "Przejście – szambo, deszczówka, studzienki 1:50 (A3)"),
+sheets = [("plan_0.svg", "Parter – rzut 1:100"), ("plan_1.svg", "Piętro 1 – rzut 1:100"), ("plan_2.svg", "Poddasze – rzut 1:100"), ("plan_0_kanalizacja.svg", "Parter – kanalizacja pod posadzką i w przejściu 1:100"), ("plan_0_instalacje.svg", "Parter – instalacje na chudziaku i w ścianach 1:100"), ("plan_0_podlogowka.svg", "Parter – podłogówka 1:100"), ("przejscie_kanalizacja.svg", "Przejście – szambo, deszczówka, studzienki 1:50 (A3)"),
           ("przekroj.svg", "Przekrój podłużny A–A 1:100"), ("przekroj_B.svg", "Przekrój poprzeczny B–B 1:50"), ("ogrod.svg", "Działka i ogród – rzut 1:100 (A3)")]
 html = []
 for fn, cap in sheets:

@@ -47,7 +47,7 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 ## Praca z wersjami
 
 - Każda zmiana danych = jeden commit, np. `git commit -am "Velux biuro 2: rozmiar MK04"`.
-- Ważne wersje oznaczone tagami `v1`…`v7`; kolejne: `git tag v8`.
+- Ważne wersje oznaczone tagami `v1`…`v8`; kolejne: `git tag v9`.
 - Historia wymiarów: `git log -p model.py`; różnice między wersjami: `git diff v4 v5 -- model.py`.
 - Notatki do każdej wersji (co zmierzone, co założone): vault Obsidian `Dom/Plan_domu/04_Model_3D.md`.
 
@@ -63,4 +63,5 @@ Strona ładuje Three.js r128 z CDN (cdnjs / jsdelivr), więc do oglądania potrz
 | v6 | warstwy pod posadzką parteru (chape zał., PUR 11, chudziak 11) i kanalizacja Ø 110: trasy, głębokości, piony z piętra; arkusz „Parter – kanalizacja” |
 | v7 | kanalizacja w przejściu: szambo i zbiornik deszczówki (kręgi Ø ≈ 1,81, ok. 3 m³), studzienki R1–R3 PE Ø 315, trójnik Y na S1, rynny, przelewy, K6 do końca przejścia; arkusz „Przejście” 1:50 (A3) |
 | v8 | instalacje na chudziaku i w ścianach (szkic v3 z 08.12.2026): gaz, woda główna, wiązki c/n rura po rurze (R1, R2, R4), deszczówka, czarne odpływy Ø 50/75, elektryka; przełącznik „Instalacje” z podziałem na systemy; K1, Ł1, K3 przesunięte wg zdjęć; arkusz „Parter – instalacje” |
+| v9 | podłogówka (szkic v2.1 z 08.12.2026): folia Comap Rasterfolie z siatką 10 cm na PUR, rura Comap 16 × 2,0 (pomarańczowa) w spiralach przeciwbieżnych co 10 cm, 7 pętli z R3 (pralnia) z rurami przesyłowymi przez korytarz, kuchnię i jadalnię; przełącznik „Podłogówka” z tabelą długości; rura Ø 110 powietrza do kominka (w PUR); arkusz „Parter – podłogówka” |
 | – | `render.py`: render fotorealistyczny (Blender/Cycles) |

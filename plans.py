@@ -94,7 +94,7 @@ def set_origin(f):
     OY = 240.0 if f == 0 else 180.0
 
 
-def plan(level, kan=False, inst=False):
+def plan(level, kan=False, inst=False, uf=False):
     f, cut = level["f"], level["cut"]
     set_origin(f)
     walls, glass, stairs, doors = [], [], [], []
@@ -247,6 +247,10 @@ def plan(level, kan=False, inst=False):
         body += inst_overlay()
         head = "Parter – instalacje na chudziaku i w ścianach"
         sub = "Wg szkicu v3 uzgodnionego 08.12.2026 (±20–30 cm). Wiązki c/n rura po rurze wg opisów rozdzielaczy R1, R2, R4; elektryka reprezentatywnie."
+    if uf:
+        body += uf_overlay()
+        head = "Parter – podłogówka (pętle z R3)"
+        sub = "Wg szkicu v2.1 z 08.12.2026 i zdjęć 13.07.2025. Rura Comap 16 × 2,0 na folii Comap z siatką 10 cm, spirale przeciwbieżne co 10 cm (uproszczone). Podział kuchni do sprawdzenia (?)."
     if kan:
         body += kan_overlay()
         head = "Parter – kanalizacja pod posadzką i w przejściu"
@@ -316,7 +320,7 @@ def kan_overlay():
 
 
 INST_COL = {"i_gas": "#e6b800", "i_main": "#0b2f8a", "i_hw": "#d62020", "i_cw": "#1e5bd8", "i_rainw": "#9fb7c8", "i_drain": "#1f1f1f",
-            "i_el": "#8a8a8a", "i_br": "#7a3b16", "i_fib": "#18a058", "i_duct": "#c9c9c9", "i_steel": "#a8b0b8"}
+            "i_el": "#8a8a8a", "i_br": "#7a3b16", "i_fib": "#18a058", "i_duct": "#c9c9c9", "i_steel": "#a8b0b8", "i_air": "#9a9a9a"}
 
 
 def inst_overlay():
@@ -357,6 +361,47 @@ def inst_overlay():
     for line in ["Wszystko leży na chudziaku,", "w warstwie PUR 11 cm.", "W przybudówce brak pionów", "w górę (poza odbiornikami).",
                  "Rozdzielnica prądu w piwnicy.", "Gaz bez odgałęzień – do kotła."]:
         out.append(t(x0, y, line, 1.9, anchor="start", fill=INT)); y += 3.3
+    return out
+
+
+UF_COL = {1: "#8e44ad", 2: "#1f6fd1", 3: "#e67e22", 4: "#c0392b", 5: "#119a7f", 6: "#5aa02c", 7: "#8b5a2b"}
+
+
+def uf_overlay():
+    out = []
+    for e in E:
+        if e["t"] == "foil":
+            x0, y0, x1, y1 = e["r"]
+            a, b = P(x0, y0), P(x1, y1)
+            out.append(f'<rect x="{min(a[0], b[0]):.2f}" y="{min(a[1], b[1]):.2f}" width="{abs(b[0] - a[0]):.2f}" height="{abs(b[1] - a[1]):.2f}" fill="#f3efe2" opacity="0.7"/>')
+    for e in E:
+        if e["t"] == "inst" and e["k"] == "i_air":
+            d = " ".join("%.2f,%.2f" % P(q[0], q[1]) for q in e["p"])
+            out.append(f'<polyline points="{d}" fill="none" stroke="#9a9a9a" stroke-width="{0.11 * S:.2f}" opacity="0.8"/>')
+        if e["t"] != "uf":
+            continue
+        d = " ".join("%.2f,%.2f" % P(q[0], q[1]) for q in e["p"])
+        out.append(f'<polyline points="{d}" fill="none" stroke="{UF_COL[e["loop"]]}" stroke-width="0.32" stroke-linejoin="round"/>')
+    for n, (x, y) in {1: (0.75, 16.15), 2: (0.62, 1.7), 3: (2.28, 1.9), 4: (3.63, 1.9), 5: (4.06, 5.9), 6: (2.97, 5.9), 7: (1.27, 20.1)}.items():
+        cx, cy = P(x, y)
+        out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="2.2" fill="#fff" stroke="{UF_COL[n]}" stroke-width="0.5"/>')
+        out.append(t(cx, cy + 1.0, str(n), 2.8, "bold", fill=UF_COL[n]))
+    for n, (x, y) in {5: (0.88, 9.8), 6: (0.88, 12.6), 1: (0.75, 14.75), 7: (0.45, 17.9)}.items():
+        cx, cy = P(x, y)
+        out.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="1.8" fill="#fff" stroke="{UF_COL[n]}" stroke-width="0.4"/>')
+        out.append(t(cx, cy + 0.8, str(n), 2.2, "bold", fill=UF_COL[n]))
+    x0, y0 = 10, 26
+    out.append(t(x0, y0, "Podłogówka – wyjścia R3", 3.0, "bold", "start"))
+    for i, (n, w, L, Lp) in enumerate(D["uf"]):
+        y = y0 + 6 + i * 4.4
+        out.append(f'<line x1="{x0}" y1="{y-0.8}" x2="{x0+5}" y2="{y-0.8}" stroke="{UF_COL[n]}" stroke-width="1.1"/>')
+        w_ = w.replace(" ❓", " (?)").replace("połowa", "pół").replace(" (przepust w ścianie hol | salon)", "").replace("jadalnia, pas", "jadalnia")
+        out.append(t(x0 + 7, y, f"{n}: {w_}", 1.8, anchor="start"))
+        out.append(t(x0 + 7, y + 2.0, f"model ok. {L} m · projekt {Lp} m", 1.5, anchor="start", fill=INT))
+    y = y0 + 6 + len(D["uf"]) * 4.4 + 2
+    for line in ["Rura Comap 16 × 2,0 (5 warstw, EVOH),", "na folii Comap Rasterfolie (siatka 10 cm)", "na PUR 11 cm; wylewka 7 cm (zał.).",
+                 "R3 w pralni, przy drzwiach.", "Szara gruba: Ø 110 powietrze do kominka", "(w PUR, zaplombowana)."]:
+        out.append(t(x0, y, line, 1.8, anchor="start", fill=INT)); y += 3.2
     return out
 
 
@@ -784,6 +829,7 @@ if __name__ == "__main__":
         open(fn, "w", encoding="utf-8").write(plan(lv)); files.append(fn)
     open("plan_0_kanalizacja.svg", "w", encoding="utf-8").write(plan(LEVELS[0], kan=True)); files.append("plan_0_kanalizacja.svg")
     open("plan_0_instalacje.svg", "w", encoding="utf-8").write(plan(LEVELS[0], inst=True)); files.append("plan_0_instalacje.svg")
+    open("plan_0_podlogowka.svg", "w", encoding="utf-8").write(plan(LEVELS[0], uf=True)); files.append("plan_0_podlogowka.svg")
     open("przejscie_kanalizacja.svg", "w", encoding="utf-8").write(passage_sheet()); files.append("przejscie_kanalizacja.svg")
     open("przekroj.svg", "w", encoding="utf-8").write(section()); files.append("przekroj.svg")
     open("przekroj_B.svg", "w", encoding="utf-8").write(cross()); files.append("przekroj_B.svg")

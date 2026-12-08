@@ -782,9 +782,182 @@ inst("el", "i_el", "E7", "Ok. 8 peszli wzdłuż wiązki głównej do holu przybu
 inst("el", "i_steel", "E8", "Peszel (srebrny) do gniazda na ścianie między oknami kuchni – szafka kawowa (czajnik, ekspres)", [(1.92, 12.55), (2.48, 12.55), (2.48, 11.50)], RE)
 up("el", "i_steel", AX_IN + 0.04, 11.50, 1.10, RE)
 
+# ---- dopływ powietrza do kominka (v9) – rura Ø 110 na chudziaku, w warstwie PUR ----
+SYS["pow"] = "Powietrze do kominka"
+inst("pow", "i_air", "P1", "Dopływ powietrza do kominka – rura Ø 110 (szara) od dołu kominka do kratki na fasadzie frontowej przy ścianie komina; zaplombowana (zdjęcia podłogówki 1296, 1297)",
+     [(4.40, 1.62), (4.58, 0.85), (4.58, YF - 0.02)], 0.055)
+
+# ================= PODŁOGÓWKA (f=7, v9) =================
+# Wg szkicu v2.1 (08.12.2026) i zdjęć 13.07.2025 (IMG_1289–1323). Folia Comap Rasterfolie (siatka 10 cm) na PUR,
+# rura Comap 16 × 2,0 (pomarańczowa) na klipsach, rozstaw 10 cm, spirale przeciwbieżne. Kształty uproszczone ❓.
+Z_FOIL = CH_TOP + PUR            # wierzch PUR = folia
+RUF = 0.008                       # rura 16 mm
+Z_UF = Z_FOIL + RUF
+Z_R3 = 0.55                       # wysokość wyjść R3 (zał.)
+UFP = 0.10                        # rozstaw
+UF_TAB = []
+
+
+def _fillet(pts, r=0.045, n=4):
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[i + 1]
+        ax, ay = p0[0] - p1[0], p0[1] - p1[1]; bx, by = p2[0] - p1[0], p2[1] - p1[1]
+        la, lb = math.hypot(ax, ay), math.hypot(bx, by)
+        if la < 1e-6 or lb < 1e-6:
+            continue
+        ax, ay, bx, by = ax / la, ay / la, bx / lb, by / lb
+        c = ax * bx + ay * by
+        if c < -0.999:
+            out.append(p1); continue
+        ang = math.acos(max(-1, min(1, c)))
+        tt = min(r / math.tan(ang / 2), la / 2, lb / 2)
+        A = (p1[0] + ax * tt, p1[1] + ay * tt); B = (p1[0] + bx * tt, p1[1] + by * tt)
+        for k in range(n + 1):
+            s = k / n
+            out.append(((1 - s) ** 2 * A[0] + 2 * (1 - s) * s * p1[0] + s * s * B[0], (1 - s) ** 2 * A[1] + 2 * (1 - s) * s * p1[1] + s * s * B[1]))
+    out.append(pts[-1])
+    return out
+
+
+def spiral(x0, y0, x1, y1, corner="LL", p=UFP):
+    """Spirala przeciwbieżna (rura tam i z powrotem co p). Zwraca (wejście, wyjście, łamana od wejścia do wyjścia)."""
+    W, H = x1 - x0, y1 - y0
+    m = min(W, H)
+    n = max(1, int((m - 0.10 - 2 * p - 0.10) / (4 * p)) + 1)
+    while n > 1 and m - 0.10 - 2 * p - 4 * p * (n - 1) < 0.10:
+        n -= 1
+    left = m - 0.10 - 2 * p - 4 * p * (n - 1)
+    a0 = 0.05 + max(0.0, min(0.10, (left - 0.10) / 2))
+
+    def ring(a_start):
+        pts = [(a_start, a_start)]
+        for k in range(n):
+            a = a_start + 2 * p * k
+            last = k == n - 1
+            pts += [(W - a, a), (W - a, H - a), (a, H - a), (a, a + 2 * p if not last else a + p + 0.001)]
+        return pts
+    inw = ring(a0)
+    outw = ring(a0 + p)
+    inw[-1] = (inw[-1][0], a0 + 2 * p * (n - 1) + 2 * p)
+    outw[-1] = (outw[-1][0], a0 + p + 2 * p * (n - 1) + 2 * p)
+    path = inw + outw[::-1]
+    fx = (lambda u: x1 - u) if corner in ("LR", "UR") else (lambda u: x0 + u)
+    fy = (lambda v: y1 - v) if corner in ("UL", "UR") else (lambda v: y0 + v)
+    P_ = [(fx(u), fy(v)) for u, v in path]
+    return P_[0], P_[-1], P_
+
+
+def uf_loop(n, where, parts, foot):
+    """parts: lista łamanych 2D (trasy i spirale po kolei); foot: (x_zasilanie, x_powrót) wyjść R3."""
+    pts = []
+    for part in parts:
+        for q in part:
+            if not pts or math.hypot(q[0] - pts[-1][0], q[1] - pts[-1][1]) > 1e-4:
+                pts.append(q)
+    pts = _fillet(pts)
+    L = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+    P3 = [(pts[0][0], pts[0][1], Z_R3)] + [(x, y, Z_UF) for x, y in pts] + [(pts[-1][0], pts[-1][1], Z_R3)]
+    E.append({"t": "uf", "f": 7, "k": "i_uf", "r": RUF, "loop": n, "p": [[round(v, 3) for v in q] for q in P3]})
+    UF_TAB.append((n, where, round(L + 2 * (Z_R3 - Z_UF))))
+
+
+def foil(x0, y0, x1, y1):
+    E.append({"t": "foil", "f": 7, "r": [round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3)], "z": round(Z_FOIL + 0.001, 3)})
+
+
+for r_ in [(0, 0, 1.23, 3.39), (1.37, 0, W_IN, 3.95), (1.70, 3.95, W_IN, 4.05), (1.74, 4.05, W_IN, D_IN), (1.74, D_IN, 2.46, YR),
+           (0, K0, AX_IN, K1), (0.80, K1, 1.45, Z0), (1.68, K1, 2.50, Z0), (0, Z0, 1.55, SP1), (0, LZ0, 1.55, LZ1), (0, PR0, 1.55, Z1),
+           (1.65, Z0, AX_IN, Z1), (1.68, Z1, 2.50, O0), (0, O0, AX_IN, O1), (1.55, LZ0 + 0.55, 1.65, LZ0 + 1.25), (1.55, PR0 + 0.40, 1.65, PR0 + 1.10)]:
+    foil(*r_)
+
+# wyjścia R3 (ściana pralnia | łazienka, przy drzwiach): pętla n – zasilanie xs, powrót xs − 0,03; 1 przy drzwiach
+RX = {n: (1.45 - 0.07 * (n - 1), 1.42 - 0.07 * (n - 1)) for n in range(1, 8)}
+Y3 = PR0 + 0.06
+# pętle 1–6: 12 rur przez drzwi pralni, potem pasy w korytarzu (x rośnie od ścianki łazienki)
+ORDER = []                        # (pętla, 's'/'r') posortowane wg x wyjścia rosnąco
+for n in range(6, 0, -1):
+    ORDER += [(n, "r"), (n, "s")]
+YD = {key: PR0 + 0.44 + 0.045 * (11 - i) for i, key in enumerate(ORDER)}
+XC = {key: 1.72 + 0.06 * (11 - i) for i, key in enumerate(ORDER)}
+
+
+def out_of_R3(n, w):
+    x = RX[n][0] if w == "s" else RX[n][1]
+    return [(x, Y3), (x, YD[(n, w)]), (XC[(n, w)], YD[(n, w)])]
+
+
+# strefy
+HOL = (0.05, 0.05, 1.18, 3.34)
+S3 = (1.62, 0.05, 2.95, 3.78); S4 = (2.95, 0.05, 4.31, 3.78)
+J6 = (2.45, 4.10, 3.49, 7.80); J5 = (3.49, 4.10, 4.63, 7.80)
+K5 = (0.05, 8.35, 1.72, 11.20); K6 = (0.05, 11.25, 1.72, K1 - 0.12)
+LAZ = (0.05, LZ0 + 0.05, 1.50, LZ1 - 0.05); SPI = (0.05, Z0 + 0.05, 1.50, SP1 - 0.05)
+PRA = (0.05, PR0 + 0.25, 0.85, Z1 - 0.05); ORA = (0.05, O0 + 0.05, AX_IN - 0.05, O1 - 0.05)
+
+# --- pętla 1: łazienka → spiżarnia → powrót
+a_in, a_out, a_p = spiral(*LAZ, corner="LR")
+b_in, b_out, b_p = spiral(*SPI, corner="LR")
+xs1, xr1 = XC[(1, "s")], XC[(1, "r")]
+uf_loop(1, "łazienka → spiżarnia (szeregowo)", [
+    out_of_R3(1, "s"), [(xs1, LZ0 + 0.85), (1.30, LZ0 + 0.85), a_in], a_p,
+    [(1.35, LZ0 + 0.95), (xs1, LZ0 + 0.95), (xs1, K1 - 0.15), (1.25, K1 - 0.15), b_in], b_p,
+    [(1.35, K1 - 0.09), (xr1, K1 - 0.09), (xr1, YD[(1, "r")]), (RX[1][1], YD[(1, "r")]), (RX[1][1], Y3)]], RX[1])
+
+# --- pętle 2–4 (dom główny) i 5–6 (kuchnia + jadalnia): pasy w kuchni i jadalni
+YK = K1 - 0.30                    # tu pasy z korytarza wchodzą do kuchni
+
+
+def back(n, pts):
+    return pts + [(XC[(n, "r")], YD[(n, "r")]), (RX[n][1], YD[(n, "r")]), (RX[n][1], Y3)]
+
+
+# pętla 2 – hol
+h_in, h_out, h_p = spiral(*HOL, corner="UR")
+s2, r2 = XC[(2, "s")], XC[(2, "r")]
+uf_loop(2, "hol wejściowy (przepust w ścianie hol | salon)", [
+    out_of_R3(2, "s"), [(s2, 4.00), (1.45, 3.97), (1.45, 2.92), (1.10, 2.92), h_in], h_p,
+    back(2, [(1.10, 3.00), (1.51, 3.00), (1.51, 3.91), (r2, 4.02)])], RX[2])
+# pętla 3 – salon przy ścianie z holem
+c_in, c_out, c_p = spiral(*S3, corner="UL")
+s3, r3 = XC[(3, "s")], XC[(3, "r")]
+uf_loop(3, "salon – pas przy ścianie z holem", [
+    out_of_R3(3, "s"), [(s3, 4.02), c_in], c_p, back(3, [(r3, 4.06)])], RX[3])
+# pętla 4 – salon przy ścianie z kominkiem
+d_in, d_out, d_p = spiral(*S4, corner="UL")
+s4, r4 = XC[(4, "s")], XC[(4, "r")]
+uf_loop(4, "salon – pas przy ścianie z kominkiem", [
+    out_of_R3(4, "s"), [(s4, 3.86), d_in], d_p, back(4, [(d_out[0], 3.92), (r4, 3.92)])], RX[4])
+# pętla 5 – kuchnia (połowa od jadalni ❓) → jadalnia przy ścianie komina
+k_in, k_out, k_p = spiral(*K5, corner="UR")
+j_in, j_out, j_p = spiral(*J5, corner="UL")
+s5, r5 = XC[(5, "s")], XC[(5, "r")]
+uf_loop(5, "kuchnia – połowa od jadalni ❓ → jadalnia, pas przy ścianie komina", [
+    out_of_R3(5, "s"), [(s5, 11.28), k_in], k_p, [(s5, 11.10), (s5, 7.90), j_in], j_p,
+    back(5, [(j_out[0], 7.95), (r5, 7.95)])], RX[5])
+# pętla 6 – kuchnia (połowa od spiżarni ❓) → jadalnia od strony schodów
+k2_in, k2_out, k2_p = spiral(*K6, corner="UR")
+j2_in, j2_out, j2_p = spiral(*J6, corner="UL")
+s6, r6 = XC[(6, "s")], XC[(6, "r")]
+uf_loop(6, "kuchnia – połowa od spiżarni ❓ → jadalnia, pas od strony schodów", [
+    out_of_R3(6, "s"), [(s6, K1 - 0.06), k2_in], k2_p, [(s6, K1 - 0.30), (s6, 7.86), j2_in], j2_p,
+    back(6, [(j2_out[0], 7.86), (r6, 7.86)])], RX[6])
+# pętla 7 – pralnia → oranżeria
+p_in, p_out, p_p = spiral(*PRA, corner="LR")
+o_in, o_out, o_p = spiral(*ORA, corner="LR")
+uf_loop(7, "pralnia (kotłownia) → oranżeria", [
+    [(RX[7][0], Y3), (0.92, PR0 + 0.20), p_in], p_p,
+    [(0.90, PR0 + 1.06), (2.20, PR0 + 1.06), (2.20, O0 - 0.05), o_in], o_p,
+    [(2.30, O0 - 0.02), (2.30, PR0 + 1.00), (RX[7][1], PR0 + 1.00), (RX[7][1], Y3)]], RX[7])
+
+UF_DESIGN = {1: 44, 2: 77, 3: 96, 4: 97, 5: 87, 6: 78, 7: 74}
+UF_ROWS = [(n, w, L, UF_DESIGN[n]) for n, w, L in sorted(UF_TAB)]
+# rozdzielacz R3 (schematycznie)
+box(7, "i_steel", 0.95, PR0 + 0.01, 0.45, 1.50, PR0 + 0.09, 0.70)
+
 INST_LEG = [("i_gas", "gaz (stal żółta)"), ("i_main", "woda główna ≥ 32 mm"), ("i_hw", "ciepła / zasilanie c.o."), ("i_cw", "zimna / powrót c.o."),
             ("i_rainw", "deszczówka (biała)"), ("i_drain", "odpływy czarne Ø 50/75"), ("i_el", "peszle elektryczne"), ("i_br", "kabel 5 × 16 mm²"),
-            ("i_fib", "światłowód"), ("i_duct", "kanał kablowy"), ("i_steel", "peszel do gniazda (srebrny)")]
+            ("i_fib", "światłowód"), ("i_duct", "kanał kablowy"), ("i_steel", "peszel do gniazda (srebrny)"), ("i_air", "powietrze do kominka Ø 110")]
 
 LEVELS = [
     {"f": 0, "name": "Parter", "z": 0.0, "cut": 1.2, "ceil": H0},
@@ -794,6 +967,7 @@ LEVELS = [
     {"f": 4, "name": "Ogród", "z": 0, "cut": 1.0, "ceil": None},
     {"f": 5, "name": "Pod posadzką", "z": CH_BOT, "cut": 0, "ceil": None},
     {"f": 6, "name": "Instalacje", "z": CH_TOP, "cut": 0, "ceil": None},
+    {"f": 7, "name": "Podłogówka", "z": CH_TOP + PUR, "cut": 0, "ceil": None},
 ]
 
 ASSUMPTIONS = [
@@ -824,6 +998,10 @@ ASSUMPTIONS = [
     ("Wiązki c/n – liczba i kolejność rur", "z opisów rozdzielaczy R1, R2, R4", "piony w ścianie komina: przypisanie do łazienki / grzejników ❓"),
     ("Elektryka", "reprezentatywnie – 1 peszel na grupę przewodów", "trasy główne ze zdjęć"),
     ("Średnice", "alupex 16, prysznice / pot filler 25, woda główna 32, gaz DN 20 ❓", "właściciel 08.12.2026"),
+    ("Podłogówka (v9)", "wg szkicu v2.1 z 08.12.2026; spirale przeciwbieżne co 10 cm, kształty uproszczone", "zdjęcia 13.07.2025 + odpowiedzi właściciela"),
+    ("Podłogówka – kuchnia", "pętle 5 i 6: każda pół kuchni + pas jadalni (wg karteczki) ❓", "do sprawdzenia metodą jednej pętli"),
+    ("Rozdzielacz R3", "wyjścia na wys. ok. 55 cm (zał.)", "ściana pralnia | łazienka, przy drzwiach"),
+    ("Powietrze do kominka", "rura Ø 110 z kominka do kratki na froncie, trasa ±20 cm", "zdjęcia 1296, 1297 + właściciel"),
 ]
 
 MEAS = [
@@ -839,7 +1017,7 @@ DATA = {
     "bounds": {"x": [XL, XR], "y": [YF, AY1], "ridge": RIDGE, "plot": [YF, GY1]},
     "info": {"eave": EAVE, "ridge": RIDGE, "pitch": PITCH, "len": AY1 - YF, "width": XR - XL,
              "annex": [AXR - XL, AY1 - AY0], "a_eave": A_EAVE, "a_high": A_HIGH},
-    "assumptions": ASSUMPTIONS, "pipes": PIPES, "inst": INST, "inst_leg": INST_LEG, "tanks": TANKS, "under": {"zg": ZG, "t_top": T_TOP, "t_bot": T_BOT, "ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
+    "assumptions": ASSUMPTIONS, "pipes": PIPES, "inst": INST, "inst_leg": INST_LEG, "uf": UF_ROWS, "tanks": TANKS, "under": {"zg": ZG, "t_top": T_TOP, "t_bot": T_BOT, "ch_top": CH_TOP, "ch_bot": CH_BOT, "deep": Z_DEEP, "up": Z_UP, "anx": Z_ANX, "wc": Z_WC}, "measured": MEAS, "windows": WINDOWS,
     "garden": {"items": GARDEN_ITEMS, "labels": GLABELS, "plants": PLANTS, "end": GY1, "len": GY1 - AY1},
 }
 
