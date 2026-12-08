@@ -14,3 +14,4 @@ node_modules/
 __pycache__/
 render_*.jpg
 render_log.txt
+node_modules
